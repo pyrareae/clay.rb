@@ -1,0 +1,129 @@
+# clayrb
+
+Ruby bindings for [clay](https://github.com/nicbarker/clay), the single-header
+C UI layout library, split into small gems:
+
+| gem | module | what it is | depends on |
+|---|---|---|---|
+| `gems/clayrb-core` | `Clayrb::Core` | C extension; bindings **generated** from `clay.h` | - |
+| `gems/clayrb` | `Clayrb::UI` | block DSL, styles, components | core |
+| `gems/clayrb-terminal` | `Clayrb::Terminal` | ANSI / plain-text renderer | core |
+| `gems/clayrb-raylib` | `Clayrb::Raylib` | raylib window renderer | core, raylib-bindings |
+
+Renderers never depend on the DSL. The contract between layers is clayrb-core's
+render-command format plus a `measure_text(text, config) -> [w, h]` callable.
+
+```ruby
+require "clayrb"
+require "clayrb/terminal"
+
+renderer = Clayrb::Terminal::Renderer.new(width: 60, height: 10)
+ui = Clayrb::UI.new(width: 60, height: 10, measure_text: renderer)
+
+commands = ui.layout do |c|
+  c.box(:root, width: :grow, height: :grow, padding: 1, gap: 1, border: { color: :blue }) do
+    c.box(:nav, width: 14, height: :grow, bg: "#313244") { c.text "Inbox" }
+    c.box(:main, width: :grow) { c.text "Hello, clay!", color: :white }
+  end
+end
+puts renderer.to_ansi(commands)
+```
+
+See [`examples/walkthrough.rb`](examples/walkthrough.rb) for a tour of every
+layer, from `Clayrb::Core::Raw` (1:1 with C) up to components.
+
+## Setup
+
+```sh
+bundle install
+bundle exec rake compile   # builds the clayrb-core extension
+bundle exec ruby examples/walkthrough.rb
+bundle exec ruby examples/terminal_demo.rb --live   # j/k, q
+bundle exec ruby examples/raylib_demo.rb           # needs a display
+```
+
+### HiDPI and Wayland
+
+`Clayrb::Raylib.run` turns on HiDPI by default: layouts are built in logical
+units, raylib renders into a framebuffer at the display scale, and fonts are
+rasterized at `font_load_size × scale` (and reloaded if the scale changes).
+
+The raylib bundled with `raylib-bindings` is X11-only on Linux, so on Wayland it
+runs through XWayland. That works at any single scale, but XWayland has one
+global scale, so a window on a monitor with a different scale is sized wrongly.
+For native Wayland (correct fractional scaling per monitor), build raylib with
+GLFW's Wayland backend (`cmake -DPLATFORM=Desktop -DGLFW_BUILD_WAYLAND=ON
+-DBUILD_SHARED_LIBS=ON`) and point clayrb at it:
+
+```sh
+CLAYRB_RAYLIB_LIB=/path/to/libraylib.so bundle exec ruby examples/raylib_demo.rb
+# or Clayrb::Raylib.run(lib: "/path/to/libraylib.so") / Clayrb::Raylib.load!(lib: ...)
+```
+
+A `.devcontainer` is provided for headless work (everything except opening a
+raylib window).
+
+## How the core bindings are generated
+
+`gems/clayrb-core/tools/generate.rb` runs `cc -E` over the vendored
+`ext/clayrb_core/vendor/clay.h` (pinned release, currently v0.14), parses the
+declarations, and writes:
+
+- `ext/clayrb_core/generated_bindings.{c,h}`: Hash/Array <-> struct and
+  Symbol <-> enum converters for every clay type, plus a `Raw.*` wrapper for
+  every function that can be bound mechanically
+- `data/clay_api.json`: the parsed API, for review and diffing
+
+Anything the header can't express (callbacks, memory ownership, union
+discriminators, functions needing per-frame bookkeeping) lives in
+`tools/overrides.rb` and the hand-written `ext/clayrb_core/clayrb_core.c`.
+
+Upgrading clay: drop in a new `clay.h`, run `rake generate`, and read the
+report it prints of anything it couldn't bind. Generated files are checked in,
+so installing the gem needs only a C compiler. A test fails if they're stale.
+
+Safety rules the core enforces (instead of segfaulting):
+
+- Ruby exceptions never unwind through clay. Callbacks run under `rb_protect`
+  and their exceptions are re-raised when control is back in Ruby.
+- Strings handed to clay are copied into a per-frame arena.
+- Ruby objects passed as `user_data`/`image_data`/`custom_data` are kept alive
+  by a per-frame registry.
+- Render commands raise `StaleRenderCommandsError` after the next
+  `begin_layout` instead of reading freed memory.
+- Unbalanced open/close, unconfigured elements and calls outside a layout raise
+  `LayoutStateError`. clay's own errors become `LayoutError`, or are collected
+  in `context.errors` if `raise_errors = false`.
+
+## Tests
+
+```sh
+bundle exec rake test                 # everything
+bundle exec rake test:clayrb-terminal # one gem
+bundle exec rake test:integration
+UPDATE_SNAPSHOTS=1 bundle exec rake test:integration
+CLAYRB_GUI_TESTS=1 bundle exec rake test   # also opens a real raylib window
+```
+
+Each gem tests itself using **only its own dependencies**:
+
+- **core**: the generator (on C snippets, plus "checked-in output is fresh"),
+  conversions, guards and layout math, using an inline monospace
+  `measure_text` lambda. No renderer.
+- **clayrb (DSL)**: option translation as pure functions, then builder
+  behavior asserted on render commands with the same fake measurer.
+- **terminal**: hand-built render-command hashes, so it's independent of
+  clay's layout engine, plus one test of the measure contract against real clay.
+- **raylib**: a recording backend stands in for `::Raylib`, so draw calls are
+  asserted without a GPU. The real-window test is opt-in.
+
+Anything that needs **several gems together** lives in `test/integration` at
+the repo root: DSL + terminal snapshot tests (`snapshots/*.txt`), examples
+still running, and one layout driving both renderers. It sits at the root
+because no published gem depends on both the DSL and a renderer, so no gem
+needs a sibling as a test-only dependency.
+
+## Licensing
+
+clay is zlib-licensed (header in `vendor/clay.h`). The gemspecs currently say
+MIT as a placeholder; change them to your choice.

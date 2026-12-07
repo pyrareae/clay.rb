@@ -1,0 +1,8 @@
+# compiled extension + rake-compiler build dirs
+gems/clayrb-core/tmp/
+gems/clayrb-core/lib/clayrb/*.so
+gems/clayrb-core/lib/clayrb/*.bundle
+*.gem
+.bundle/
+# raylib demo screenshots
+*.png

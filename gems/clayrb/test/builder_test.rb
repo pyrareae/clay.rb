@@ -1,0 +1,139 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class BuilderTest < Minitest::Test
+  include UITestHelpers
+
+  def setup
+    @ui = new_ui
+  end
+
+  def test_row_layout
+    cmds = @ui.layout do |c|
+      c.box(:root, width: :grow, height: :grow, direction: :row, gap: 2, padding: 1, bg: :black) do
+        c.box(:a, width: 10, height: :grow, bg: :red)
+        c.box(:b, width: :grow, height: 3, bg: :blue) { c.text "hi" }
+      end
+    end
+    assert_equal [[:rectangle, 0, 0, 40, 10], [:rectangle, 1, 1, 10, 8],
+                  [:rectangle, 13, 1, 26, 3], [:text, 13, 1, 2, 1]], rects(cmds)
+  end
+
+  def test_ids_and_bounds
+    @ui.layout do |c|
+      c.box(:root, width: :grow, direction: :column) do
+        3.times { |i| c.box([:row, i], height: 2, width: :grow) }
+      end
+    end
+    assert_equal({ x: 0.0, y: 4.0, width: 40.0, height: 2.0 }, @ui.bounds([:row, 2]))
+    assert_equal @ui.bounds(:root), @ui.bounds("root")
+    assert_nil @ui.bounds(:missing)
+  end
+
+  def test_styles_with_overrides
+    card = Clayrb::Style.new(padding: 2, bg: :gray, width: 10, height: 4)
+    cmds = @ui.layout do |c|
+      c.box(:x, card, bg: :red)
+      c.box(card) # style without id
+    end
+    assert_equal [[:rectangle, 0, 0, 10, 4], [:rectangle, 10, 0, 10, 4]], rects(cmds)
+    assert_equal({ r: 220.0, g: 50.0, b: 47.0, a: 255.0 }, cmds.first[:render_data][:rectangle][:background_color])
+  end
+
+  def test_yielded_style_keeps_self_in_nested_blocks
+    helper_called = false
+    define_singleton_method(:helper) { helper_called = true }
+    @ui.layout do |c|
+      c.box(:root) do # zero-arity nested block: must NOT be instance_exec'd
+        helper
+        c.text "x"
+      end
+    end
+    assert helper_called
+  end
+
+  def test_instance_exec_style
+    cmds = @ui.layout do
+      box(:root, width: grow, height: fixed(3), bg: :white) { text "terse" }
+    end
+    assert_equal [[:rectangle, 0, 0, 40, 3], [:text, 0, 0, 5, 1]], rects(cmds)
+  end
+
+  def test_text_styles
+    title = Clayrb::Style.text(color: :white, size: 24)
+    cmds = @ui.layout { |c| c.text "T", title, color: :red }
+    text = cmds.first[:render_data][:text]
+    assert_equal 24, text[:font_size]
+    assert_equal 220.0, text[:text_color][:r]
+  end
+
+  class Badge < Clayrb::Component
+    def initialize(label:) = @label = label
+    def render(c, &children)
+      c.box(padding: 1, bg: :blue) do
+        c.text @label
+        children&.call(c)
+      end
+    end
+  end
+
+  def test_components
+    cmds = @ui.layout do |c|
+      c.render Badge, label: "new"
+      c.render(Badge.new(label: "kid")) { c.text "child" }
+    end
+    texts = cmds.select { |x| x[:command_type] == :text }.map { |x| x[:render_data][:text][:string_contents] }
+    assert_equal %w[new kid child], texts
+    assert_raises(NotImplementedError) { @ui.layout { |c| c.render Clayrb::Component } }
+  end
+
+  def test_exception_inside_block_leaves_ui_usable
+    assert_raises(ZeroDivisionError) do
+      @ui.layout { |c| c.box(:a) { c.box(:b) { 1 / 0 } } }
+    end
+    cmds = @ui.layout { |c| c.box(:a, width: 1, height: 1, bg: :red) }
+    assert_equal 1, cmds.size
+  end
+
+  def test_scroll_container
+    content = proc do |c|
+      c.box(:list, width: 10, height: 3, direction: :column, scroll: :vertical) do
+        10.times { |i| c.text "row #{i}" }
+      end
+    end
+    @ui.layout(&content)
+    @ui.pointer(1, 1)
+    @ui.scroll(0, -1, dt: 0.016)
+    cmds = @ui.layout(&content)
+    first_text = cmds.find { |x| x[:command_type] == :text }
+    assert_operator first_text[:bounding_box][:y], :<, 0, "content should be scrolled up"
+    assert_equal :scissor_start, cmds.first[:command_type]
+  end
+
+  def test_hover
+    frame = proc do |c|
+      c.box(:btn, width: 5, height: 2) { c.text(c.hovered? ? "on" : "off") }
+    end
+    @ui.layout(&frame)
+    @ui.pointer(1, 1)
+    cmds = @ui.layout(&frame)
+    assert_equal "on", cmds.first[:render_data][:text][:string_contents]
+    assert @ui.pointer_over?(:btn)
+  end
+
+  def test_measure_text_accepts_object_with_measure_text
+    measurer = Object.new
+    def measurer.measure_text(t, _) = [t.length * 2, 1]
+    ui = Clayrb::UI.new(width: 20, height: 5, measure_text: measurer)
+    assert_equal [[:text, 0, 0, 6, 1]], rects(ui.layout { |c| c.text "abc" })
+  end
+
+  def test_two_uis_are_independent
+    other = new_ui(width: 10, height: 2)
+    a = @ui.layout { |c| c.box(width: :grow, height: :grow, bg: :red) }
+    b = other.layout { |c| c.box(width: :grow, height: :grow, bg: :red) }
+    assert_equal [[:rectangle, 0, 0, 40, 10]], rects(a)
+    assert_equal [[:rectangle, 0, 0, 10, 2]], rects(b)
+  end
+end

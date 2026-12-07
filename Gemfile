@@ -1,0 +1,19 @@
+# frozen_string_literal: true
+
+# Monorepo workspace: every gem is used from its local path so changes in one
+# are picked up immediately by the others, the examples and integration tests.
+source "https://rubygems.org"
+
+gem "clayrb-core", path: "gems/clayrb-core"
+gem "clayrb", path: "gems/clayrb"
+gem "clayrb-terminal", path: "gems/clayrb-terminal"
+
+group :raylib do
+  gem "clayrb-raylib", path: "gems/clayrb-raylib"
+end
+
+group :development do
+  gem "minitest", "~> 5.25"
+  gem "rake", "~> 13.0"
+  gem "rake-compiler", "~> 1.2"
+end

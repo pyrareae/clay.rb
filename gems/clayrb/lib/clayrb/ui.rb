@@ -1,0 +1,112 @@
+# frozen_string_literal: true
+
+require "clayrb/core"
+require_relative "ui/version"
+require_relative "ui/color"
+require_relative "ui/sizing"
+require_relative "ui/declaration"
+require_relative "ui/style"
+require_relative "ui/component"
+require_relative "ui/builder"
+
+module Clayrb
+  # High-level entry point: one UI per clay context.
+  #
+  #   ui = Clayrb::UI.new(width: 80, height: 24, measure_text: renderer)
+  #   commands = ui.layout do |c|
+  #     c.box(:root, width: :grow, height: :grow, padding: 1) { c.text "hi" }
+  #   end
+  #   renderer.render(commands)
+  #
+  # Anything responding to #measure_text(text, config) (e.g. a renderer) can be
+  # passed as `measure_text:`, as can a lambda.
+  class UI
+    Raw = Core::Raw
+
+    attr_reader :context, :width, :height
+
+    def initialize(width:, height:, measure_text:, **context_options)
+      @width = width
+      @height = height
+      @context = Core::Context.new(width: width, height: height,
+                                   measure_text: measurer(measure_text), **context_options)
+      @builder = Builder.new(self)
+      @id_cache = {}
+    end
+
+    # Builds one frame. Returns Clayrb::Core::RenderCommands (valid until the
+    # next #layout call).
+    def layout(&block)
+      raise ArgumentError, "layout needs a block" unless block
+
+      @context.layout { @builder.__frame(block) }
+    end
+
+    def resize(width, height)
+      @width = width
+      @height = height
+      with_context { Raw.set_layout_dimensions([width, height]) }
+    end
+
+    # Feed pointer state before #layout. Fires on_hover callbacks from the
+    # previous frame.
+    def pointer(x, y, down: false)
+      with_context { Raw.set_pointer_state([x, y], down) }
+    end
+
+    # Feed scroll input before #layout.
+    def scroll(dx, dy, dt:, drag: false)
+      with_context { Raw.update_scroll_containers(drag, [dx, dy], dt) }
+    end
+
+    # Layout results from the last frame, e.g. ui.bounds(:sidebar) => {x:, y:, width:, height:}
+    def bounds(id)
+      data = with_context { Raw.get_element_data(element_id(id)) }
+      data[:found] ? data[:bounding_box] : nil
+    end
+
+    def pointer_over?(id) = with_context { Raw.pointer_over(element_id(id)) }
+
+    def debug=(on)
+      with_context { Raw.set_debug_mode_enabled(on) }
+    end
+
+    # Drop clay's cached word measurements, e.g. after fonts were reloaded.
+    def reset_measure_cache
+      with_context { Raw.reset_measure_text_cache }
+    end
+
+    def culling=(on)
+      with_context { Raw.set_culling_enabled(on) }
+    end
+
+    # Symbol/String -> clay id; [name, index] -> indexed id; Hash passes through.
+    def element_id(id, cache = @id_cache)
+      return id if id.is_a?(Hash)
+
+      cache.clear if cache.size > Builder::ID_CACHE_LIMIT
+      cache[id] ||= with_context do
+        case id
+        when Symbol, String then Raw.hash_string(id.to_s, 0, 0)
+        when Array then Raw.hash_string(id[0].to_s, Integer(id[1]), 0)
+        else raise ArgumentError, "element ids are Symbols, Strings or [name, index], got #{id.inspect}"
+        end
+      end
+    end
+
+    private
+
+    def with_context
+      @context.make_current unless @context.current?
+      yield
+    end
+
+    def measurer(obj)
+      return obj if obj.nil? || obj.is_a?(Proc) || obj.is_a?(Method)
+      return obj.method(:measure_text) if obj.respond_to?(:measure_text)
+      return obj if obj.respond_to?(:call)
+
+      raise ArgumentError, "measure_text: expects a callable or an object with #measure_text(text, config)"
+    end
+  end
+end

@@ -1,0 +1,20 @@
+
+ clayrb            Builds - clayrb
+ Overview
+ Builds            ╭────────────╮ ╭─────────────╮ ╭────────────╮ ╭────────────╮
+ Deploys           │Builds      │ │Passing      │ │Deploys     │ │p95 ms      │
+ Metrics           │128         │ │97%          │ │12          │ │41          │
+ Settings          ╰────────────╯ ╰─────────────╯ ╰────────────╯ ╰────────────╯
+
+
+                    [12:00] job #1000 queued
+                    [12:01] job #1001 started
+                    [12:02] job #1002 passed
+                    [12:03] job #1003 deployed
+                    [12:04] job #1004 queued
+
+
+
+
+
+

@@ -1,0 +1,14 @@
+{
+  "name": "clayrb",
+  "image": "mcr.microsoft.com/devcontainers/ruby:3.4",
+  "postCreateCommand": "bundle install && bundle exec rake compile",
+  "remoteEnv": {
+    "COLUMNS": "100",
+    "LINES": "30"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["Shopify.ruby-lsp", "ms-vscode.cpptools"]
+    }
+  }
+}

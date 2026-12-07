@@ -1,0 +1,28 @@
+# frozen_string_literal: true
+
+require "rake/extensiontask"
+require "rake/testtask"
+
+Rake::ExtensionTask.new("clayrb_core") do |ext|
+  ext.lib_dir = "lib/clayrb"
+end
+
+desc "Regenerate C bindings from ext/clayrb_core/vendor/clay.h"
+task :generate do
+  ruby "tools/generate.rb"
+end
+
+namespace :generate do
+  desc "Fail if generated bindings are out of date"
+  task :check do
+    ruby "tools/generate.rb --check"
+  end
+end
+
+Rake::TestTask.new(:test) do |t|
+  t.libs << "test" << "lib"
+  t.test_files = FileList["test/**/*_test.rb"]
+end
+task test: :compile
+
+task default: :test

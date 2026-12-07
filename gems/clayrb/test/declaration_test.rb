@@ -1,0 +1,113 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# Pure translation from DSL options to core declarations - no clay calls.
+class DeclarationTest < Minitest::Test
+  D = Clayrb::Declaration
+
+  def test_sizing_values
+    decl = D.element(width: :grow, height: 10)
+    assert_equal({ type: :grow, size: { min_max: [0, 0] } }, decl[:layout][:sizing][:width])
+    assert_equal({ type: :fixed, size: { min_max: [10, 10] } }, decl[:layout][:sizing][:height])
+    assert_equal({ type: :percent, size: { percent: 0.25 } }, D.element(width: "25%")[:layout][:sizing][:width])
+    assert_equal({ type: :grow, size: { min_max: [5, 9] } }, D.element(width: Clayrb::Sizing.grow(min: 5, max: 9))[:layout][:sizing][:width])
+    assert_raises(ArgumentError) { D.element(width: :huge) }
+  end
+
+  def test_padding_shorthands_follow_css_order
+    assert_equal 3, D.padding(3)
+    assert_equal({ left: 2, right: 2, top: 1, bottom: 1 }, D.padding([1, 2]))
+    assert_equal({ left: 2, right: 2, top: 1, bottom: 3 }, D.padding([1, 2, 3]))
+    assert_equal({ left: 4, right: 2, top: 1, bottom: 3 }, D.padding([1, 2, 3, 4]))
+    assert_equal({ left: 5, right: 5, top: 1, bottom: 0 }, D.padding(x: 5, top: 1))
+  end
+
+  def test_direction_and_alignment
+    decl = D.element(direction: :column, align: :center)
+    assert_equal :top_to_bottom, decl[:layout][:layout_direction]
+    assert_equal({ x: :center, y: :center }, decl[:layout][:child_alignment])
+    assert_equal({ x: :right, y: :bottom }, D.element(align: %i[right bottom])[:layout][:child_alignment])
+    assert_equal({ x: :left }, D.element(align_x: :left)[:layout][:child_alignment])
+    assert_raises(ArgumentError) { D.element(align_x: :top) }
+    assert_raises(ArgumentError) { D.element(direction: :up) }
+  end
+
+  def test_border
+    assert_equal({ color: [255, 0, 0, 255], width: { left: 2, right: 2, top: 2, bottom: 2 } },
+                 D.element(border: { color: "#f00", width: 2 })[:border])
+    assert_equal 1, D.element(border: { between: 1 })[:border][:width][:between_children]
+  end
+
+  def test_floating
+    f = D.element(floating: { to: :root, offset: [1, 2], z: 3, attach: %i[center_center center_center] })[:floating]
+    assert_equal({ attach_to: :root, offset: [1, 2], z_index: 3,
+                   attach_points: { element: :center_center, parent: :center_center } }, f)
+    assert_equal 42, D.floating(to: :element, parent: { id: 42 })[:parent_id]
+  end
+
+  def test_passthrough_objects
+    obj = Object.new
+    decl = D.element(image: obj, custom: obj, user_data: obj, aspect_ratio: 1.5)
+    assert_same obj, decl[:image][:image_data]
+    assert_same obj, decl[:custom][:custom_data]
+    assert_same obj, decl[:user_data]
+    assert_equal({ aspect_ratio: 1.5 }, decl[:aspect_ratio])
+  end
+
+  def test_text_options
+    assert_equal({ text_color: [255, 255, 255, 255], font_size: 18, font_id: 1, letter_spacing: 2,
+                   line_height: 20, wrap_mode: :none, text_alignment: :center },
+                 D.text(color: :white, size: 18, font: 1, spacing: 2, line_height: 20, wrap: :none, align: :center))
+  end
+
+  def test_unknown_options_are_rejected
+    err = assert_raises(ArgumentError) { D.element(colour: :red) }
+    assert_match(/unknown element option\(s\) :colour/, err.message)
+    assert_raises(ArgumentError) { D.text(bg: :red) }
+  end
+
+  def test_deep_merge_does_not_merge_into_user_objects
+    a = { layout: { padding: 1 }, user_data: { x: 1 } }
+    b = { layout: { child_gap: 2 }, user_data: { y: 2 } }
+    assert_equal({ layout: { padding: 1, child_gap: 2 }, user_data: { y: 2 } }, D.deep_merge(a, b))
+  end
+end
+
+class ColorTest < Minitest::Test
+  C = Clayrb::Color
+
+  def test_forms
+    assert_equal [1, 2, 3, 255], C[1, 2, 3]
+    assert_equal [1, 2, 3, 4], C[[1, 2, 3, 4]]
+    assert_equal [255, 136, 0, 255], C["#f80"]
+    assert_equal [255, 136, 0, 204], C["#ff8800cc"]
+    assert_equal [255, 255, 255, 255], C[:white]
+    assert_equal [1, 2, 3, 255], C[{ r: 1, g: 2, b: 3 }]
+  end
+
+  def test_errors
+    assert_raises(ArgumentError) { C[:chartreuse] }
+    assert_raises(ArgumentError) { C["#12"] }
+    assert_raises(ArgumentError) { C[[1, 2]] }
+  end
+end
+
+class StyleTest < Minitest::Test
+  def test_styles_are_frozen_and_composable
+    base = Clayrb::Style.new(padding: 1, bg: :black)
+    assert base.frozen?
+    assert base.to_declaration.frozen?
+    combined = base + { gap: 2, bg: :white }
+    assert_equal({ layout: { padding: 1, child_gap: 2 }, background_color: [255, 255, 255, 255] }, combined.to_declaration)
+    assert_equal :black, base.options[:bg], "merge must not mutate the original"
+  end
+
+  def test_invalid_style_fails_at_definition_time
+    assert_raises(ArgumentError) { Clayrb::Style.new(bogus: 1) }
+  end
+
+  def test_text_style
+    assert_equal({ text_color: [255, 0, 0, 255], font_size: 12 }, Clayrb::Style.text(color: "#f00", size: 12).to_declaration)
+  end
+end

@@ -1,0 +1,10 @@
+┌────────────────────────────────────────────────┐
+│┌──────────┐ Re: clay bindings                  │
+││Inbox     │                                    │
+││Starred   │ Wrapped text flows onto multiple   │
+││Sent      │ lines when the column is too       │
+││Drafts    │ narrow to fit it.                  │
+││          │                                    │
+││          │                                    │
+│└──────────┘                                    │
+└────────────────────────────────────────────────┘

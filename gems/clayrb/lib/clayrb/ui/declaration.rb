@@ -1,0 +1,180 @@
+# frozen_string_literal: true
+
+module Clayrb
+  # Translates the friendly DSL keywords into Clayrb::Core declaration hashes.
+  # Pure functions with no clay calls, so they're cheap to unit test and to cache
+  # (see Clayrb::Style).
+  module Declaration
+    ELEMENT_KEYS = %i[
+      width height padding gap direction align align_x align_y
+      bg background radius border floating clip scroll image aspect_ratio custom user_data
+    ].freeze
+    TEXT_KEYS = %i[color size font spacing line_height wrap align user_data].freeze
+
+    DIRECTIONS = {
+      row: :left_to_right, left_to_right: :left_to_right, horizontal: :left_to_right,
+      column: :top_to_bottom, top_to_bottom: :top_to_bottom, vertical: :top_to_bottom
+    }.freeze
+    ALIGN_X = %i[left right center].freeze
+    ALIGN_Y = %i[top bottom center].freeze
+
+    module_function
+
+    # @return [Hash] a Clay_ElementDeclaration hash (without :id)
+    def element(opts)
+      check_keys!(opts, ELEMENT_KEYS, "element")
+      decl = {}
+      layout = {}
+
+      sizing = {}
+      sizing[:width] = Sizing.coerce(opts[:width]) if opts.key?(:width)
+      sizing[:height] = Sizing.coerce(opts[:height]) if opts.key?(:height)
+      layout[:sizing] = sizing unless sizing.empty?
+      layout[:padding] = padding(opts[:padding]) if opts.key?(:padding)
+      layout[:child_gap] = opts[:gap] if opts.key?(:gap)
+      layout[:layout_direction] = direction(opts[:direction]) if opts.key?(:direction)
+      alignment = child_alignment(opts)
+      layout[:child_alignment] = alignment if alignment
+      decl[:layout] = layout unless layout.empty?
+
+      bg = opts.key?(:bg) ? opts[:bg] : opts[:background]
+      decl[:background_color] = Color.coerce(bg) if bg
+      decl[:corner_radius] = opts[:radius] if opts.key?(:radius)
+      decl[:border] = border(opts[:border]) if opts[:border]
+      decl[:floating] = floating(opts[:floating]) if opts[:floating]
+      decl[:clip] = clip(opts[:clip]) if opts[:clip]
+      decl[:image] = { image_data: opts[:image] } unless opts[:image].nil?
+      decl[:aspect_ratio] = { aspect_ratio: opts[:aspect_ratio] } if opts[:aspect_ratio]
+      decl[:custom] = { custom_data: opts[:custom] } unless opts[:custom].nil?
+      decl[:user_data] = opts[:user_data] unless opts[:user_data].nil?
+      decl
+    end
+
+    # @return [Hash] a Clay_TextElementConfig hash
+    def text(opts)
+      check_keys!(opts, TEXT_KEYS, "text")
+      cfg = {}
+      cfg[:text_color] = Color.coerce(opts[:color]) if opts[:color]
+      cfg[:font_size] = opts[:size] if opts[:size]
+      cfg[:font_id] = opts[:font] if opts[:font]
+      cfg[:letter_spacing] = opts[:spacing] if opts[:spacing]
+      cfg[:line_height] = opts[:line_height] if opts[:line_height]
+      cfg[:wrap_mode] = opts[:wrap] if opts[:wrap]
+      cfg[:text_alignment] = opts[:align] if opts[:align]
+      cfg[:user_data] = opts[:user_data] unless opts[:user_data].nil?
+      cfg
+    end
+
+    # CSS-style shorthand -> Clay_Padding hash.
+    #   4, [v, h], [t, h, b], [t, r, b, l], { x:, y:, left:, right:, top:, bottom: }
+    def padding(value)
+      case value
+      when Integer then value
+      when Array
+        t, r, b, l = case value.length
+                     when 1 then [value[0]] * 4
+                     when 2 then [value[0], value[1], value[0], value[1]]
+                     when 3 then [value[0], value[1], value[2], value[1]]
+                     when 4 then value
+                     else raise ArgumentError, "padding takes 1-4 values, got #{value.inspect}"
+                     end
+        { left: l, right: r, top: t, bottom: b }
+      when Hash
+        x = value[:x]
+        y = value[:y]
+        {
+          left: value.fetch(:left, x || 0), right: value.fetch(:right, x || 0),
+          top: value.fetch(:top, y || 0), bottom: value.fetch(:bottom, y || 0)
+        }
+      else raise ArgumentError, "bad padding #{value.inspect}"
+      end
+    end
+
+    def direction(value)
+      DIRECTIONS.fetch(value) { raise ArgumentError, "direction must be one of #{DIRECTIONS.keys.join(', ')}" }
+    end
+
+    # align: :center | [x, y] ; align_x: / align_y: override.
+    def child_alignment(opts)
+      return nil unless opts.key?(:align) || opts.key?(:align_x) || opts.key?(:align_y)
+
+      x, y = case opts[:align]
+             when nil then [nil, nil]
+             when :center then %i[center center]
+             when Array then opts[:align]
+             else raise ArgumentError, "align must be :center or [x, y], got #{opts[:align].inspect}"
+             end
+      x = opts[:align_x] if opts.key?(:align_x)
+      y = opts[:align_y] if opts.key?(:align_y)
+      raise ArgumentError, "align x must be one of #{ALIGN_X.join(', ')}" if x && !ALIGN_X.include?(x)
+      raise ArgumentError, "align y must be one of #{ALIGN_Y.join(', ')}" if y && !ALIGN_Y.include?(y)
+
+      { x: x, y: y }.compact
+    end
+
+    # border: { color:, width: 2 | {left:, ...}, between: 1 }
+    # An Integer width means "outside edges only", like CLAY_BORDER_OUTSIDE.
+    def border(value)
+      check_keys!(value, %i[color width between], "border")
+      width = case value[:width]
+              when nil then 1
+              when Integer then { left: value[:width], right: value[:width], top: value[:width], bottom: value[:width] }
+              when Hash then value[:width]
+              else raise ArgumentError, "border width must be an Integer or Hash"
+              end
+      width = { left: width, right: width, top: width, bottom: width } if width.is_a?(Integer)
+      width = width.merge(between_children: value[:between]) if value[:between]
+      { color: Color.coerce(value.fetch(:color, :white)), width: width }
+    end
+
+    # floating: { to: :parent | :root | :element, parent: id_hash, offset: [x, y],
+    #             expand: [w, h], z: 1, attach: [element_point, parent_point],
+    #             pointer: :capture | :passthrough, clip: :none | :attached_parent }
+    def floating(value)
+      check_keys!(value, %i[to parent offset expand z attach pointer clip], "floating")
+      out = { attach_to: value.fetch(:to, :parent) }
+      out[:attach_to] = :element_with_id if out[:attach_to] == :element
+      out[:parent_id] = value[:parent].is_a?(Hash) ? value[:parent][:id] : value[:parent] if value[:parent]
+      out[:offset] = value[:offset] if value[:offset]
+      out[:expand] = value[:expand] if value[:expand]
+      out[:z_index] = value[:z] if value[:z]
+      if value[:attach]
+        element, parent = value[:attach]
+        out[:attach_points] = { element: element, parent: parent }
+      end
+      out[:pointer_capture_mode] = value[:pointer] if value[:pointer]
+      out[:clip_to] = value[:clip] if value[:clip]
+      out
+    end
+
+    # clip: true | :vertical | :horizontal | { horizontal:, vertical:, child_offset: }
+    def clip(value)
+      case value
+      when true then { horizontal: true, vertical: true }
+      when :vertical then { vertical: true }
+      when :horizontal then { horizontal: true }
+      when Hash then value
+      else raise ArgumentError, "bad clip #{value.inspect}"
+      end
+    end
+
+    def check_keys!(opts, allowed, what)
+      unknown = opts.keys - allowed
+      return if unknown.empty?
+
+      raise ArgumentError, "unknown #{what} option(s) #{unknown.map(&:inspect).join(', ')} " \
+                           "(valid: #{allowed.join(', ')})"
+    end
+
+    # Values under these keys are user objects passed through clay untouched;
+    # never merge into them.
+    OPAQUE_KEYS = %i[user_data image_data custom_data].freeze
+
+    # Recursive merge where `b` wins; used to layer styles and overrides.
+    def deep_merge(a, b)
+      a.merge(b) do |key, x, y|
+        x.is_a?(Hash) && y.is_a?(Hash) && !OPAQUE_KEYS.include?(key) ? deep_merge(x, y) : y
+      end
+    end
+  end
+end

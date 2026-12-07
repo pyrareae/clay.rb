@@ -1,0 +1,2589 @@
+{
+  "enums": [
+    {
+      "name": "Clay_LayoutDirection",
+      "values": [
+        {
+          "name": "CLAY_LEFT_TO_RIGHT",
+          "value": 0
+        },
+        {
+          "name": "CLAY_TOP_TO_BOTTOM",
+          "value": 1
+        }
+      ],
+      "ruby_names": [
+        "left_to_right",
+        "top_to_bottom"
+      ]
+    },
+    {
+      "name": "Clay_LayoutAlignmentX",
+      "values": [
+        {
+          "name": "CLAY_ALIGN_X_LEFT",
+          "value": 0
+        },
+        {
+          "name": "CLAY_ALIGN_X_RIGHT",
+          "value": 1
+        },
+        {
+          "name": "CLAY_ALIGN_X_CENTER",
+          "value": 2
+        }
+      ],
+      "ruby_names": [
+        "left",
+        "right",
+        "center"
+      ]
+    },
+    {
+      "name": "Clay_LayoutAlignmentY",
+      "values": [
+        {
+          "name": "CLAY_ALIGN_Y_TOP",
+          "value": 0
+        },
+        {
+          "name": "CLAY_ALIGN_Y_BOTTOM",
+          "value": 1
+        },
+        {
+          "name": "CLAY_ALIGN_Y_CENTER",
+          "value": 2
+        }
+      ],
+      "ruby_names": [
+        "top",
+        "bottom",
+        "center"
+      ]
+    },
+    {
+      "name": "Clay__SizingType",
+      "values": [
+        {
+          "name": "CLAY__SIZING_TYPE_FIT",
+          "value": 0
+        },
+        {
+          "name": "CLAY__SIZING_TYPE_GROW",
+          "value": 1
+        },
+        {
+          "name": "CLAY__SIZING_TYPE_PERCENT",
+          "value": 2
+        },
+        {
+          "name": "CLAY__SIZING_TYPE_FIXED",
+          "value": 3
+        }
+      ],
+      "ruby_names": [
+        "fit",
+        "grow",
+        "percent",
+        "fixed"
+      ]
+    },
+    {
+      "name": "Clay_TextElementConfigWrapMode",
+      "values": [
+        {
+          "name": "CLAY_TEXT_WRAP_WORDS",
+          "value": 0
+        },
+        {
+          "name": "CLAY_TEXT_WRAP_NEWLINES",
+          "value": 1
+        },
+        {
+          "name": "CLAY_TEXT_WRAP_NONE",
+          "value": 2
+        }
+      ],
+      "ruby_names": [
+        "words",
+        "newlines",
+        "none"
+      ]
+    },
+    {
+      "name": "Clay_TextAlignment",
+      "values": [
+        {
+          "name": "CLAY_TEXT_ALIGN_LEFT",
+          "value": 0
+        },
+        {
+          "name": "CLAY_TEXT_ALIGN_CENTER",
+          "value": 1
+        },
+        {
+          "name": "CLAY_TEXT_ALIGN_RIGHT",
+          "value": 2
+        }
+      ],
+      "ruby_names": [
+        "left",
+        "center",
+        "right"
+      ]
+    },
+    {
+      "name": "Clay_FloatingAttachPointType",
+      "values": [
+        {
+          "name": "CLAY_ATTACH_POINT_LEFT_TOP",
+          "value": 0
+        },
+        {
+          "name": "CLAY_ATTACH_POINT_LEFT_CENTER",
+          "value": 1
+        },
+        {
+          "name": "CLAY_ATTACH_POINT_LEFT_BOTTOM",
+          "value": 2
+        },
+        {
+          "name": "CLAY_ATTACH_POINT_CENTER_TOP",
+          "value": 3
+        },
+        {
+          "name": "CLAY_ATTACH_POINT_CENTER_CENTER",
+          "value": 4
+        },
+        {
+          "name": "CLAY_ATTACH_POINT_CENTER_BOTTOM",
+          "value": 5
+        },
+        {
+          "name": "CLAY_ATTACH_POINT_RIGHT_TOP",
+          "value": 6
+        },
+        {
+          "name": "CLAY_ATTACH_POINT_RIGHT_CENTER",
+          "value": 7
+        },
+        {
+          "name": "CLAY_ATTACH_POINT_RIGHT_BOTTOM",
+          "value": 8
+        }
+      ],
+      "ruby_names": [
+        "left_top",
+        "left_center",
+        "left_bottom",
+        "center_top",
+        "center_center",
+        "center_bottom",
+        "right_top",
+        "right_center",
+        "right_bottom"
+      ]
+    },
+    {
+      "name": "Clay_PointerCaptureMode",
+      "values": [
+        {
+          "name": "CLAY_POINTER_CAPTURE_MODE_CAPTURE",
+          "value": 0
+        },
+        {
+          "name": "CLAY_POINTER_CAPTURE_MODE_PASSTHROUGH",
+          "value": 1
+        }
+      ],
+      "ruby_names": [
+        "capture",
+        "passthrough"
+      ]
+    },
+    {
+      "name": "Clay_FloatingAttachToElement",
+      "values": [
+        {
+          "name": "CLAY_ATTACH_TO_NONE",
+          "value": 0
+        },
+        {
+          "name": "CLAY_ATTACH_TO_PARENT",
+          "value": 1
+        },
+        {
+          "name": "CLAY_ATTACH_TO_ELEMENT_WITH_ID",
+          "value": 2
+        },
+        {
+          "name": "CLAY_ATTACH_TO_ROOT",
+          "value": 3
+        }
+      ],
+      "ruby_names": [
+        "none",
+        "parent",
+        "element_with_id",
+        "root"
+      ]
+    },
+    {
+      "name": "Clay_FloatingClipToElement",
+      "values": [
+        {
+          "name": "CLAY_CLIP_TO_NONE",
+          "value": 0
+        },
+        {
+          "name": "CLAY_CLIP_TO_ATTACHED_PARENT",
+          "value": 1
+        }
+      ],
+      "ruby_names": [
+        "none",
+        "attached_parent"
+      ]
+    },
+    {
+      "name": "Clay_RenderCommandType",
+      "values": [
+        {
+          "name": "CLAY_RENDER_COMMAND_TYPE_NONE",
+          "value": 0
+        },
+        {
+          "name": "CLAY_RENDER_COMMAND_TYPE_RECTANGLE",
+          "value": 1
+        },
+        {
+          "name": "CLAY_RENDER_COMMAND_TYPE_BORDER",
+          "value": 2
+        },
+        {
+          "name": "CLAY_RENDER_COMMAND_TYPE_TEXT",
+          "value": 3
+        },
+        {
+          "name": "CLAY_RENDER_COMMAND_TYPE_IMAGE",
+          "value": 4
+        },
+        {
+          "name": "CLAY_RENDER_COMMAND_TYPE_SCISSOR_START",
+          "value": 5
+        },
+        {
+          "name": "CLAY_RENDER_COMMAND_TYPE_SCISSOR_END",
+          "value": 6
+        },
+        {
+          "name": "CLAY_RENDER_COMMAND_TYPE_CUSTOM",
+          "value": 7
+        }
+      ],
+      "ruby_names": [
+        "none",
+        "rectangle",
+        "border",
+        "text",
+        "image",
+        "scissor_start",
+        "scissor_end",
+        "custom"
+      ]
+    },
+    {
+      "name": "Clay_PointerDataInteractionState",
+      "values": [
+        {
+          "name": "CLAY_POINTER_DATA_PRESSED_THIS_FRAME",
+          "value": 0
+        },
+        {
+          "name": "CLAY_POINTER_DATA_PRESSED",
+          "value": 1
+        },
+        {
+          "name": "CLAY_POINTER_DATA_RELEASED_THIS_FRAME",
+          "value": 2
+        },
+        {
+          "name": "CLAY_POINTER_DATA_RELEASED",
+          "value": 3
+        }
+      ],
+      "ruby_names": [
+        "pressed_this_frame",
+        "pressed",
+        "released_this_frame",
+        "released"
+      ]
+    },
+    {
+      "name": "Clay_ErrorType",
+      "values": [
+        {
+          "name": "CLAY_ERROR_TYPE_TEXT_MEASUREMENT_FUNCTION_NOT_PROVIDED",
+          "value": 0
+        },
+        {
+          "name": "CLAY_ERROR_TYPE_ARENA_CAPACITY_EXCEEDED",
+          "value": 1
+        },
+        {
+          "name": "CLAY_ERROR_TYPE_ELEMENTS_CAPACITY_EXCEEDED",
+          "value": 2
+        },
+        {
+          "name": "CLAY_ERROR_TYPE_TEXT_MEASUREMENT_CAPACITY_EXCEEDED",
+          "value": 3
+        },
+        {
+          "name": "CLAY_ERROR_TYPE_DUPLICATE_ID",
+          "value": 4
+        },
+        {
+          "name": "CLAY_ERROR_TYPE_FLOATING_CONTAINER_PARENT_NOT_FOUND",
+          "value": 5
+        },
+        {
+          "name": "CLAY_ERROR_TYPE_PERCENTAGE_OVER_1",
+          "value": 6
+        },
+        {
+          "name": "CLAY_ERROR_TYPE_INTERNAL_ERROR",
+          "value": 7
+        }
+      ],
+      "ruby_names": [
+        "text_measurement_function_not_provided",
+        "arena_capacity_exceeded",
+        "elements_capacity_exceeded",
+        "text_measurement_capacity_exceeded",
+        "duplicate_id",
+        "floating_container_parent_not_found",
+        "percentage_over_1",
+        "internal_error"
+      ]
+    }
+  ],
+  "records": [
+    {
+      "name": "Clay_String",
+      "tag": "Clay_String",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "isStaticallyAllocated",
+          "type": {
+            "base": "bool",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "length",
+          "type": {
+            "base": "int32_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "chars",
+          "type": {
+            "base": "char",
+            "pointer": 1,
+            "const": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_StringSlice",
+      "tag": "Clay_StringSlice",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "length",
+          "type": {
+            "base": "int32_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "chars",
+          "type": {
+            "base": "char",
+            "pointer": 1,
+            "const": true
+          }
+        },
+        {
+          "name": "baseChars",
+          "type": {
+            "base": "char",
+            "pointer": 1,
+            "const": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_Arena",
+      "tag": "Clay_Arena",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "nextAllocation",
+          "type": {
+            "base": "uintptr_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "capacity",
+          "type": {
+            "base": "size_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "memory",
+          "type": {
+            "base": "char",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_Dimensions",
+      "tag": "Clay_Dimensions",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "width",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "height",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_Vector2",
+      "tag": "Clay_Vector2",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "x",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "y",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_Color",
+      "tag": "Clay_Color",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "r",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "g",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "b",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "a",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_BoundingBox",
+      "tag": "Clay_BoundingBox",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "x",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "y",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "width",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "height",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_ElementId",
+      "tag": "Clay_ElementId",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "base": "uint32_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "offset",
+          "type": {
+            "base": "uint32_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "baseId",
+          "type": {
+            "base": "uint32_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "stringId",
+          "type": {
+            "base": "Clay_String",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_ElementIdArray",
+      "tag": null,
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "capacity",
+          "type": {
+            "base": "int32_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "length",
+          "type": {
+            "base": "int32_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "internalArray",
+          "type": {
+            "base": "Clay_ElementId",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_CornerRadius",
+      "tag": "Clay_CornerRadius",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "topLeft",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "topRight",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "bottomLeft",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "bottomRight",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_ChildAlignment",
+      "tag": "Clay_ChildAlignment",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "x",
+          "type": {
+            "base": "Clay_LayoutAlignmentX",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "y",
+          "type": {
+            "base": "Clay_LayoutAlignmentY",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_SizingMinMax",
+      "tag": "Clay_SizingMinMax",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "min",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "max",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_SizingAxis",
+      "tag": "Clay_SizingAxis",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "size",
+          "anonymous": {
+            "kind": "union",
+            "fields": [
+              {
+                "name": "minMax",
+                "type": {
+                  "base": "Clay_SizingMinMax",
+                  "pointer": 0,
+                  "const": false
+                }
+              },
+              {
+                "name": "percent",
+                "type": {
+                  "base": "float",
+                  "pointer": 0,
+                  "const": false
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "type",
+          "type": {
+            "base": "Clay__SizingType",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_Sizing",
+      "tag": "Clay_Sizing",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "width",
+          "type": {
+            "base": "Clay_SizingAxis",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "height",
+          "type": {
+            "base": "Clay_SizingAxis",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_Padding",
+      "tag": "Clay_Padding",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "left",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "right",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "top",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "bottom",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__Clay_PaddingWrapper",
+      "tag": null,
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "wrapped",
+          "type": {
+            "base": "Clay_Padding",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_LayoutConfig",
+      "tag": "Clay_LayoutConfig",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "sizing",
+          "type": {
+            "base": "Clay_Sizing",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "padding",
+          "type": {
+            "base": "Clay_Padding",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "childGap",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "childAlignment",
+          "type": {
+            "base": "Clay_ChildAlignment",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "layoutDirection",
+          "type": {
+            "base": "Clay_LayoutDirection",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__Clay_LayoutConfigWrapper",
+      "tag": null,
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "wrapped",
+          "type": {
+            "base": "Clay_LayoutConfig",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_TextElementConfig",
+      "tag": "Clay_TextElementConfig",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "userData",
+          "type": {
+            "base": "void",
+            "pointer": 1,
+            "const": false
+          }
+        },
+        {
+          "name": "textColor",
+          "type": {
+            "base": "Clay_Color",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "fontId",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "fontSize",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "letterSpacing",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "lineHeight",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "wrapMode",
+          "type": {
+            "base": "Clay_TextElementConfigWrapMode",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "textAlignment",
+          "type": {
+            "base": "Clay_TextAlignment",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__Clay_TextElementConfigWrapper",
+      "tag": null,
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "wrapped",
+          "type": {
+            "base": "Clay_TextElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_AspectRatioElementConfig",
+      "tag": "Clay_AspectRatioElementConfig",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "aspectRatio",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__Clay_AspectRatioElementConfigWrapper",
+      "tag": null,
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "wrapped",
+          "type": {
+            "base": "Clay_AspectRatioElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_ImageElementConfig",
+      "tag": "Clay_ImageElementConfig",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "imageData",
+          "type": {
+            "base": "void",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__Clay_ImageElementConfigWrapper",
+      "tag": null,
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "wrapped",
+          "type": {
+            "base": "Clay_ImageElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_FloatingAttachPoints",
+      "tag": "Clay_FloatingAttachPoints",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "element",
+          "type": {
+            "base": "Clay_FloatingAttachPointType",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "parent",
+          "type": {
+            "base": "Clay_FloatingAttachPointType",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_FloatingElementConfig",
+      "tag": "Clay_FloatingElementConfig",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "offset",
+          "type": {
+            "base": "Clay_Vector2",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "expand",
+          "type": {
+            "base": "Clay_Dimensions",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "parentId",
+          "type": {
+            "base": "uint32_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "zIndex",
+          "type": {
+            "base": "int16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "attachPoints",
+          "type": {
+            "base": "Clay_FloatingAttachPoints",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "pointerCaptureMode",
+          "type": {
+            "base": "Clay_PointerCaptureMode",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "attachTo",
+          "type": {
+            "base": "Clay_FloatingAttachToElement",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "clipTo",
+          "type": {
+            "base": "Clay_FloatingClipToElement",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__Clay_FloatingElementConfigWrapper",
+      "tag": null,
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "wrapped",
+          "type": {
+            "base": "Clay_FloatingElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_CustomElementConfig",
+      "tag": "Clay_CustomElementConfig",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "customData",
+          "type": {
+            "base": "void",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__Clay_CustomElementConfigWrapper",
+      "tag": null,
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "wrapped",
+          "type": {
+            "base": "Clay_CustomElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_ClipElementConfig",
+      "tag": "Clay_ClipElementConfig",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "horizontal",
+          "type": {
+            "base": "bool",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "vertical",
+          "type": {
+            "base": "bool",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "childOffset",
+          "type": {
+            "base": "Clay_Vector2",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__Clay_ClipElementConfigWrapper",
+      "tag": null,
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "wrapped",
+          "type": {
+            "base": "Clay_ClipElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_BorderWidth",
+      "tag": "Clay_BorderWidth",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "left",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "right",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "top",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "bottom",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "betweenChildren",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_BorderElementConfig",
+      "tag": "Clay_BorderElementConfig",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "color",
+          "type": {
+            "base": "Clay_Color",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "width",
+          "type": {
+            "base": "Clay_BorderWidth",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__Clay_BorderElementConfigWrapper",
+      "tag": null,
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "wrapped",
+          "type": {
+            "base": "Clay_BorderElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_TextRenderData",
+      "tag": "Clay_TextRenderData",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "stringContents",
+          "type": {
+            "base": "Clay_StringSlice",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "textColor",
+          "type": {
+            "base": "Clay_Color",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "fontId",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "fontSize",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "letterSpacing",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "lineHeight",
+          "type": {
+            "base": "uint16_t",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_RectangleRenderData",
+      "tag": "Clay_RectangleRenderData",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "backgroundColor",
+          "type": {
+            "base": "Clay_Color",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "cornerRadius",
+          "type": {
+            "base": "Clay_CornerRadius",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_ImageRenderData",
+      "tag": "Clay_ImageRenderData",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "backgroundColor",
+          "type": {
+            "base": "Clay_Color",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "cornerRadius",
+          "type": {
+            "base": "Clay_CornerRadius",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "imageData",
+          "type": {
+            "base": "void",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_CustomRenderData",
+      "tag": "Clay_CustomRenderData",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "backgroundColor",
+          "type": {
+            "base": "Clay_Color",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "cornerRadius",
+          "type": {
+            "base": "Clay_CornerRadius",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "customData",
+          "type": {
+            "base": "void",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_ClipRenderData",
+      "tag": "Clay_ScrollRenderData",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "horizontal",
+          "type": {
+            "base": "bool",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "vertical",
+          "type": {
+            "base": "bool",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_BorderRenderData",
+      "tag": "Clay_BorderRenderData",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "color",
+          "type": {
+            "base": "Clay_Color",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "cornerRadius",
+          "type": {
+            "base": "Clay_CornerRadius",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "width",
+          "type": {
+            "base": "Clay_BorderWidth",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_RenderData",
+      "tag": "Clay_RenderData",
+      "kind": "union",
+      "fields": [
+        {
+          "name": "rectangle",
+          "type": {
+            "base": "Clay_RectangleRenderData",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "text",
+          "type": {
+            "base": "Clay_TextRenderData",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "image",
+          "type": {
+            "base": "Clay_ImageRenderData",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "custom",
+          "type": {
+            "base": "Clay_CustomRenderData",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "border",
+          "type": {
+            "base": "Clay_BorderRenderData",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "clip",
+          "type": {
+            "base": "Clay_ClipRenderData",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_ScrollContainerData",
+      "tag": "Clay_ScrollContainerData",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "scrollPosition",
+          "type": {
+            "base": "Clay_Vector2",
+            "pointer": 1,
+            "const": false
+          }
+        },
+        {
+          "name": "scrollContainerDimensions",
+          "type": {
+            "base": "Clay_Dimensions",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "contentDimensions",
+          "type": {
+            "base": "Clay_Dimensions",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "config",
+          "type": {
+            "base": "Clay_ClipElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "found",
+          "type": {
+            "base": "bool",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_ElementData",
+      "tag": "Clay_ElementData",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "boundingBox",
+          "type": {
+            "base": "Clay_BoundingBox",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "found",
+          "type": {
+            "base": "bool",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_RenderCommand",
+      "tag": "Clay_RenderCommand",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "boundingBox",
+          "type": {
+            "base": "Clay_BoundingBox",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "renderData",
+          "type": {
+            "base": "Clay_RenderData",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "userData",
+          "type": {
+            "base": "void",
+            "pointer": 1,
+            "const": false
+          }
+        },
+        {
+          "name": "id",
+          "type": {
+            "base": "uint32_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "zIndex",
+          "type": {
+            "base": "int16_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "commandType",
+          "type": {
+            "base": "Clay_RenderCommandType",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_RenderCommandArray",
+      "tag": "Clay_RenderCommandArray",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "capacity",
+          "type": {
+            "base": "int32_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "length",
+          "type": {
+            "base": "int32_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "internalArray",
+          "type": {
+            "base": "Clay_RenderCommand",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_PointerData",
+      "tag": "Clay_PointerData",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "position",
+          "type": {
+            "base": "Clay_Vector2",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "state",
+          "type": {
+            "base": "Clay_PointerDataInteractionState",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_ElementDeclaration",
+      "tag": "Clay_ElementDeclaration",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "base": "Clay_ElementId",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "layout",
+          "type": {
+            "base": "Clay_LayoutConfig",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "backgroundColor",
+          "type": {
+            "base": "Clay_Color",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "cornerRadius",
+          "type": {
+            "base": "Clay_CornerRadius",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "aspectRatio",
+          "type": {
+            "base": "Clay_AspectRatioElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "image",
+          "type": {
+            "base": "Clay_ImageElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "floating",
+          "type": {
+            "base": "Clay_FloatingElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "custom",
+          "type": {
+            "base": "Clay_CustomElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "clip",
+          "type": {
+            "base": "Clay_ClipElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "border",
+          "type": {
+            "base": "Clay_BorderElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "userData",
+          "type": {
+            "base": "void",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__Clay_ElementDeclarationWrapper",
+      "tag": null,
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "wrapped",
+          "type": {
+            "base": "Clay_ElementDeclaration",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_ErrorData",
+      "tag": "Clay_ErrorData",
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "errorType",
+          "type": {
+            "base": "Clay_ErrorType",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "errorText",
+          "type": {
+            "base": "Clay_String",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "userData",
+          "type": {
+            "base": "void",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_ErrorHandler",
+      "tag": null,
+      "kind": "struct",
+      "fields": [
+        {
+          "name": "errorHandlerFunction",
+          "function_pointer": "void ( * errorHandlerFunction ) ( Clay_ErrorData errorText )"
+        },
+        {
+          "name": "userData",
+          "type": {
+            "base": "void",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    }
+  ],
+  "opaque": [
+    "Clay_Context"
+  ],
+  "functions": [
+    {
+      "name": "Clay_MinMemorySize",
+      "return": {
+        "base": "uint32_t",
+        "pointer": 0,
+        "const": false
+      },
+      "params": []
+    },
+    {
+      "name": "Clay_CreateArenaWithCapacityAndMemory",
+      "return": {
+        "base": "Clay_Arena",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "capacity",
+          "type": {
+            "base": "size_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "memory",
+          "type": {
+            "base": "void",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_SetPointerState",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "position",
+          "type": {
+            "base": "Clay_Vector2",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "pointerDown",
+          "type": {
+            "base": "bool",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_Initialize",
+      "return": {
+        "base": "Clay_Context",
+        "pointer": 1,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "arena",
+          "type": {
+            "base": "Clay_Arena",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "layoutDimensions",
+          "type": {
+            "base": "Clay_Dimensions",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "errorHandler",
+          "type": {
+            "base": "Clay_ErrorHandler",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_GetCurrentContext",
+      "return": {
+        "base": "Clay_Context",
+        "pointer": 1,
+        "const": false
+      },
+      "params": []
+    },
+    {
+      "name": "Clay_SetCurrentContext",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "context",
+          "type": {
+            "base": "Clay_Context",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_UpdateScrollContainers",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "enableDragScrolling",
+          "type": {
+            "base": "bool",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "scrollDelta",
+          "type": {
+            "base": "Clay_Vector2",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "deltaTime",
+          "type": {
+            "base": "float",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_GetScrollOffset",
+      "return": {
+        "base": "Clay_Vector2",
+        "pointer": 0,
+        "const": false
+      },
+      "params": []
+    },
+    {
+      "name": "Clay_SetLayoutDimensions",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "dimensions",
+          "type": {
+            "base": "Clay_Dimensions",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_BeginLayout",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": []
+    },
+    {
+      "name": "Clay_EndLayout",
+      "return": {
+        "base": "Clay_RenderCommandArray",
+        "pointer": 0,
+        "const": false
+      },
+      "params": []
+    },
+    {
+      "name": "Clay_GetElementId",
+      "return": {
+        "base": "Clay_ElementId",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "idString",
+          "type": {
+            "base": "Clay_String",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_GetElementIdWithIndex",
+      "return": {
+        "base": "Clay_ElementId",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "idString",
+          "type": {
+            "base": "Clay_String",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "index",
+          "type": {
+            "base": "uint32_t",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_GetElementData",
+      "return": {
+        "base": "Clay_ElementData",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "id",
+          "type": {
+            "base": "Clay_ElementId",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_Hovered",
+      "return": {
+        "base": "bool",
+        "pointer": 0,
+        "const": false
+      },
+      "params": []
+    },
+    {
+      "name": "Clay_OnHover",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "onHoverFunction",
+          "function_pointer": "void ( * onHoverFunction ) ( Clay_ElementId elementId , Clay_PointerData pointerData , intptr_t userData )"
+        },
+        {
+          "name": "userData",
+          "type": {
+            "base": "intptr_t",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_PointerOver",
+      "return": {
+        "base": "bool",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "elementId",
+          "type": {
+            "base": "Clay_ElementId",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_GetPointerOverIds",
+      "return": {
+        "base": "Clay_ElementIdArray",
+        "pointer": 0,
+        "const": false
+      },
+      "params": []
+    },
+    {
+      "name": "Clay_GetScrollContainerData",
+      "return": {
+        "base": "Clay_ScrollContainerData",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "id",
+          "type": {
+            "base": "Clay_ElementId",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_SetMeasureTextFunction",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "measureTextFunction",
+          "function_pointer": "Clay_Dimensions ( * measureTextFunction ) ( Clay_StringSlice text , Clay_TextElementConfig * config , void * userData )"
+        },
+        {
+          "name": "userData",
+          "type": {
+            "base": "void",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_SetQueryScrollOffsetFunction",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "queryScrollOffsetFunction",
+          "function_pointer": "Clay_Vector2 ( * queryScrollOffsetFunction ) ( uint32_t elementId , void * userData )"
+        },
+        {
+          "name": "userData",
+          "type": {
+            "base": "void",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_RenderCommandArray_Get",
+      "return": {
+        "base": "Clay_RenderCommand",
+        "pointer": 1,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "array",
+          "type": {
+            "base": "Clay_RenderCommandArray",
+            "pointer": 1,
+            "const": false
+          }
+        },
+        {
+          "name": "index",
+          "type": {
+            "base": "int32_t",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_SetDebugModeEnabled",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "enabled",
+          "type": {
+            "base": "bool",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_IsDebugModeEnabled",
+      "return": {
+        "base": "bool",
+        "pointer": 0,
+        "const": false
+      },
+      "params": []
+    },
+    {
+      "name": "Clay_SetCullingEnabled",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "enabled",
+          "type": {
+            "base": "bool",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_GetMaxElementCount",
+      "return": {
+        "base": "int32_t",
+        "pointer": 0,
+        "const": false
+      },
+      "params": []
+    },
+    {
+      "name": "Clay_SetMaxElementCount",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "maxElementCount",
+          "type": {
+            "base": "int32_t",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_GetMaxMeasureTextCacheWordCount",
+      "return": {
+        "base": "int32_t",
+        "pointer": 0,
+        "const": false
+      },
+      "params": []
+    },
+    {
+      "name": "Clay_SetMaxMeasureTextCacheWordCount",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "maxMeasureTextCacheWordCount",
+          "type": {
+            "base": "int32_t",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay_ResetMeasureTextCache",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": []
+    },
+    {
+      "name": "Clay__OpenElement",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": []
+    },
+    {
+      "name": "Clay__ConfigureOpenElement",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "config",
+          "type": {
+            "base": "Clay_ElementDeclaration",
+            "pointer": 0,
+            "const": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__ConfigureOpenElementPtr",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "config",
+          "type": {
+            "base": "Clay_ElementDeclaration",
+            "pointer": 1,
+            "const": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__CloseElement",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": []
+    },
+    {
+      "name": "Clay__HashString",
+      "return": {
+        "base": "Clay_ElementId",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "key",
+          "type": {
+            "base": "Clay_String",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "offset",
+          "type": {
+            "base": "uint32_t",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "seed",
+          "type": {
+            "base": "uint32_t",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__OpenTextElement",
+      "return": {
+        "base": "void",
+        "pointer": 0,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "text",
+          "type": {
+            "base": "Clay_String",
+            "pointer": 0,
+            "const": false
+          }
+        },
+        {
+          "name": "textConfig",
+          "type": {
+            "base": "Clay_TextElementConfig",
+            "pointer": 1,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__StoreTextElementConfig",
+      "return": {
+        "base": "Clay_TextElementConfig",
+        "pointer": 1,
+        "const": false
+      },
+      "params": [
+        {
+          "name": "config",
+          "type": {
+            "base": "Clay_TextElementConfig",
+            "pointer": 0,
+            "const": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clay__GetParentElementId",
+      "return": {
+        "base": "uint32_t",
+        "pointer": 0,
+        "const": false
+      },
+      "params": []
+    }
+  ]
+}
