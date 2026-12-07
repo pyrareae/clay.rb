@@ -40,6 +40,7 @@ bundle exec rake compile   # builds the clayrb-core extension
 bundle exec ruby examples/walkthrough.rb
 bundle exec ruby examples/terminal_demo.rb --live   # j/k, q
 bundle exec ruby examples/raylib_demo.rb           # needs a display
+bundle exec ruby examples/file_browser.rb /usr/bin # file browser + preview (--terminal for TUI)
 ```
 
 ### HiDPI and Wayland

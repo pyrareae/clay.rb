@@ -1,0 +1,542 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require "tmpdir"
+require "open3"
+require_relative "../../examples/file_browser/terminal_main"
+
+# Model tests for examples/file_browser (plain Ruby, no window) plus headless
+# layout tests driving the whole app through the terminal renderer.
+module FileBrowserFixture
+  PNG = "\x89PNG\r\n\x1a\n".b + [13].pack("N") + "IHDR" + [640, 480].pack("NN") + "\x08\x06\x00\x00\x00".b
+  GIF = "GIF89a".b + [32, 16].pack("vv") + "\x00".b * 8
+  BMP = "BM".b + "\x00".b * 16 + [100, -50].pack("l<l<") + "\x00".b * 8
+  QOI = "qoif".b + [7, 9].pack("NN") + "\x04\x00".b
+  JPEG = "\xFF\xD8".b + "\xFF\xE0".b + [16].pack("n") + "JFIF\x00".b + "\x00".b * 9 +
+         "\xFF\xC0".b + [17].pack("n") + "\x08".b + [120, 300].pack("nn") + "\x03".b + "\x00".b * 9
+
+  def make_fixture(dir)
+    Dir.mkdir(File.join(dir, "alpha"))
+    Dir.mkdir(File.join(dir, "Beta"))
+    Dir.mkdir(File.join(dir, ".hidden_dir"))
+    File.write(File.join(dir, "notes.txt"), "first\n\n\tindented\nlast\n")
+    File.write(File.join(dir, "big.log"), "x" * 5000)
+    File.write(File.join(dir, ".dotfile"), "secret")
+    File.binwrite(File.join(dir, "blob.bin"), "\x00\x01\x02" * 100)
+    File.binwrite(File.join(dir, "pic.png"), PNG)
+    File.binwrite(File.join(dir, "photo.jpg"), JPEG)
+    File.symlink("notes.txt", File.join(dir, "link.txt"))
+    File.symlink("/nonexistent/target", File.join(dir, "dangling"))
+    File.symlink("alpha", File.join(dir, "alpha_link"))
+    File.write(File.join(dir, "alpha", "inner.rb"), "puts 1\n")
+    File.utime(Time.at(1_000_000), Time.at(1_000_000), File.join(dir, "big.log"))
+    dir
+  end
+
+  def root? = Process.uid.zero?
+
+  # Undo chmod 000 (tests lock things) so the tmpdir can be removed.
+  def remove_fixture(dir)
+    Dir.glob("**/*", File::FNM_DOTMATCH, base: dir).each do |rel|
+      path = File.join(dir, rel)
+      File.chmod(0o755, path) unless File.symlink?(path)
+    end
+    FileUtils.remove_entry(dir)
+  end
+end
+
+class FileBrowserFormatTest < Minitest::Test
+  F = FileBrowser::Format
+
+  def test_size
+    assert_equal "0 B", F.size(0)
+    assert_equal "1023 B", F.size(1023)
+    assert_equal "1.0 KiB", F.size(1024)
+    assert_equal "1.5 MiB", F.size(1024 * 1024 * 3 / 2)
+    assert_equal "120 GiB", F.size(120 * 1024**3)
+    assert_equal "-", F.size(nil)
+  end
+
+  def test_mode
+    assert_equal "-rw-r--r--", F.mode(0o644)
+    assert_equal "drwxr-xr-x", F.mode(0o755, "directory")
+    assert_equal "-rwsr-xr-x", F.mode(0o4755)
+    assert_equal "-rwSr--r--", F.mode(0o4644)
+    assert_equal "drwxrwxrwt", F.mode(0o1777, "directory")
+    assert_equal "-rwxr-sr-x", F.mode(0o2755)
+    assert_equal "lrwxrwxrwx", F.mode(0o777, "link")
+  end
+
+  def test_printable
+    assert_equal "a    b", F.printable("a\tb")
+    assert_equal "bell?", F.printable("bell\a")
+    assert_equal "caf?", F.printable("caf\xE9".b)
+    assert_equal "üñí", F.printable("üñí")
+  end
+
+  def test_error_drops_unbreakable_path
+    Dir.children("/nonexistent-clayrb")
+  rescue SystemCallError => e
+    assert_equal "No such file or directory", F.error(e)
+  end
+
+  def test_category
+    c = FileBrowser::Category
+    assert_equal :image, c.of("a.PNG")
+    assert_equal :text, c.of("Makefile")
+    assert_equal :directory, c.of("x.png", directory: true)
+    assert_equal :executable, c.of("ls", executable: true)
+    assert_equal :file, c.of("data.bin")
+    assert c.loadable_image?("a.png")
+    refute c.loadable_image?("a.jpg"), "bundled raylib has no JPG decoder"
+  end
+end
+
+class FileBrowserModelTest < Minitest::Test
+  include FileBrowserFixture
+
+  def setup
+    @dir = make_fixture(Dir.mktmpdir("clayrb-fb"))
+  end
+
+  def teardown
+    remove_fixture(@dir)
+  end
+
+  def names(listing) = listing.entries.map(&:name)
+
+  def test_listing_sorts_dirs_first_case_insensitively_and_hides_dotfiles
+    l = FileBrowser::Listing.new(@dir)
+    assert_nil l.error
+    assert_equal %w[alpha alpha_link Beta big.log blob.bin dangling link.txt notes.txt photo.jpg pic.png], names(l)
+    assert_equal 3, l.directory_count
+    l.show_hidden = true
+    assert_equal %w[.hidden_dir alpha alpha_link Beta .dotfile], names(l).first(5)
+  end
+
+  def test_sort_by_size_and_mtime_toggles_direction
+    l = FileBrowser::Listing.new(@dir)
+    l.sort_by!(:size)
+    files = names(l).drop(3)
+    assert_equal "big.log", files.last
+    l.sort_by!(:size)
+    assert l.reverse
+    assert_equal "big.log", names(l)[3], "reversed: biggest file first, dirs still first"
+    l.sort_by!(:mtime)
+    refute l.reverse
+    assert_equal "big.log", names(l)[3], "oldest first"
+    assert_raises(ArgumentError) { l.sort_by!(:color) }
+  end
+
+  def test_entries_describe_links_and_errors
+    l = FileBrowser::Listing.new(@dir)
+    dangling = l[l.index_of("dangling")]
+    assert dangling.symlink?
+    assert dangling.broken_link?
+    assert_equal "/nonexistent/target", dangling.link_target
+    assert_match(/broken link/, dangling.error)
+
+    link_dir = l[l.index_of("alpha_link")]
+    assert link_dir.directory?
+    assert link_dir.symlink?
+    assert_equal "", link_dir.size_label
+
+    link = l[l.index_of("link.txt")]
+    assert_equal :text, link.category
+    refute link.broken_link?
+    assert_equal "#{File.size(File.join(@dir, "notes.txt"))} B", link.size_label
+  end
+
+  def test_unreadable_directory_reports_error
+    skip "root can read anything" if root?
+    locked = File.join(@dir, "locked")
+    Dir.mkdir(locked)
+    File.chmod(0o000, locked)
+    l = FileBrowser::Listing.new(locked)
+    assert_match(/Permission denied/, l.error)
+    assert l.empty?
+  end
+
+  def test_missing_directory_reports_error
+    l = FileBrowser::Listing.new(File.join(@dir, "nope"))
+    assert_match(/No such file/, l.error)
+  end
+
+  def test_browser_navigation_remembers_selection
+    b = FileBrowser::Browser.new(@dir)
+    assert_equal "alpha", b.selected_entry.name
+    b.select(b.listing.index_of("Beta"))
+    b.navigate(File.join(@dir, "alpha"))
+    assert_equal "inner.rb", b.selected_entry.name
+    b.parent
+    assert_equal @dir, b.path
+    assert_equal "alpha", b.selected_entry.name, "parent selects the dir we came from"
+    b.select(0)
+    assert b.open_selected
+    assert_equal File.join(@dir, "alpha"), b.path
+    b.parent
+    b.select(b.listing.index_of("notes.txt"))
+    refute b.open_selected, "files don't open"
+  end
+
+  def test_browser_root_parent_is_noop
+    b = FileBrowser::Browser.new("/")
+    b.parent
+    assert_equal "/", b.path
+    assert_equal [["/", "/"]], b.breadcrumbs
+  end
+
+  def test_breadcrumbs
+    b = FileBrowser::Browser.new(File.join(@dir, "alpha"))
+    crumbs = b.breadcrumbs
+    assert_equal ["/", "/"], crumbs.first
+    assert_equal ["alpha", File.join(@dir, "alpha")], crumbs.last
+    assert_equal crumbs.size - 1, File.join(@dir, "alpha").count("/")
+  end
+
+  def test_keyboard_movement_clamps_and_keeps_selection_visible
+    50.times { |i| File.write(File.join(@dir, format("f%03d.txt", i)), "") }
+    b = FileBrowser::Browser.new(@dir, row_height: 2, view_height: 20) # 10 rows visible
+    assert_equal 10, b.visible_rows
+    b.move(-5)
+    assert_equal 0, b.selected
+    b.move(12)
+    assert_equal 12, b.selected
+    assert_equal 6.0, b.scroll_y, "row 12 bottom (26) aligned to viewport bottom"
+    b.page(1)
+    assert_equal 21, b.selected
+    b.end!
+    assert_equal b.size - 1, b.selected
+    assert_equal b.max_scroll, b.scroll_y
+    assert_equal (b.size - 10)...b.size, b.visible_range
+    b.home
+    assert_equal 0.0, b.scroll_y
+    b.scroll_by(-100)
+    assert_equal 0.0, b.scroll_y
+    b.scroll_by(5)
+    assert_equal 2...13, b.visible_range, "partially visible rows at both edges included"
+  end
+
+  def test_typeahead_and_hidden_toggle_keep_selection
+    b = FileBrowser::Browser.new(@dir)
+    assert b.find_prefix("no")
+    assert_equal "notes.txt", b.selected_entry.name
+    refute b.find_prefix("zzz")
+    b.toggle_hidden
+    assert_equal "notes.txt", b.selected_entry.name
+    b.sort_by!(:size)
+    assert_equal "notes.txt", b.selected_entry.name
+  end
+
+  def test_image_dimensions
+    info = FileBrowser::ImageInfo
+    { "a.png" => [PNG, [640, 480]], "a.gif" => [GIF, [32, 16]], "a.bmp" => [BMP, [100, 50]],
+      "a.qoi" => [QOI, [7, 9]], "a.jpg" => [JPEG, [300, 120]] }.each do |name, (bytes, dims)|
+      path = File.join(@dir, name)
+      File.binwrite(path, bytes)
+      assert_equal dims, info.dimensions(path), name
+    end
+    assert_nil info.dimensions(File.join(@dir, "notes.txt"))
+    assert_nil info.dimensions(File.join(@dir, "missing.png"))
+  end
+
+  def preview(name) = FileBrowser::Preview.for(FileBrowser::Entry.new(@dir, name))
+
+  def test_previews
+    text = preview("notes.txt")
+    assert text.text?
+    assert_equal ["first", "", "    indented", "last"], text.lines
+    assert_equal 4, text.line_count
+    refute text.truncated
+
+    assert_equal :none, preview("blob.bin").kind
+    assert_equal :directory, preview("alpha").kind
+    assert_match(/1 entry/, preview("alpha").message)
+    assert_equal :error, preview("dangling").kind
+
+    png = preview("pic.png")
+    assert png.image?
+    assert_equal [640, 480], png.dimensions
+    assert_nil png.message
+    jpg = preview("photo.jpg")
+    assert_equal [300, 120], jpg.dimensions
+    assert_match(/not supported/, jpg.message)
+  end
+
+  def test_long_text_preview_is_truncated
+    File.write(File.join(@dir, "long.txt"), (1..1000).map { |i| "line #{i}\n" }.join)
+    p = preview("long.txt")
+    assert_equal FileBrowser::Preview::MAX_LINES, p.lines.size
+    assert p.truncated
+    assert_equal 1000, p.line_count
+  end
+
+  def test_unreadable_file_preview_is_an_error
+    skip "root can read anything" if root?
+    path = File.join(@dir, "notes.txt")
+    File.chmod(0o000, path)
+    p = preview("notes.txt")
+    assert_equal :error, p.kind
+    assert_match(/Permission denied/, p.message)
+  end
+
+  def test_file_info_rows
+    entry = FileBrowser::Entry.new(@dir, "notes.txt")
+    rows = FileBrowser::FileInfo.rows(entry, FileBrowser::Preview.for(entry)).to_h
+    assert_equal "notes.txt", rows["Name"]
+    assert_equal File.join(@dir, "notes.txt"), rows["Path"]
+    assert_equal "text", rows["Type"]
+    size = File.size(File.join(@dir, "notes.txt"))
+    assert_equal "#{size} B (#{size} bytes)", rows["Size"]
+    assert_match(/\A-rw/, rows["Mode"])
+    assert_match(/\(#{Process.uid}\) \/ .* \(#{Process.gid}\)/, rows["Owner"])
+    assert_equal "4", rows["Lines"]
+
+    dangling = FileBrowser::FileInfo.rows(FileBrowser::Entry.new(@dir, "dangling")).to_h
+    assert_equal "broken symlink", dangling["Type"]
+    assert_equal "/nonexistent/target (broken)", dangling["Link"]
+    assert dangling["Error"]
+
+    png = FileBrowser::Entry.new(@dir, "pic.png")
+    assert_equal "640 x 480 px", FileBrowser::FileInfo.rows(png, FileBrowser::Preview.for(png)).to_h["Image"]
+    assert_equal [], FileBrowser::FileInfo.rows(nil)
+  end
+
+  def test_truncator
+    t = FileBrowser::Truncator.new(->(text, _cfg) { [text.length, 1] }, { text: {} })
+    assert_equal "short", t.fit("short", 10, :text)
+    assert_equal "abcdefghi…", t.fit("abcdefghijklmnop", 10, :text)
+    assert_equal "abcde…mnop", t.fit("abcdefghijklmnop", 10, :text, mode: :middle)
+    assert_equal "", t.fit("abc", 0, :text)
+  end
+end
+
+class FileBrowserLayoutTest < Minitest::Test
+  include FileBrowserFixture
+
+  W = 110
+  H = 30
+
+  def setup
+    @dir = make_fixture(Dir.mktmpdir("clayrb-fb"))
+    @now = 100.0
+    renderer = Clayrb::Terminal::Renderer.new(width: W, height: H)
+    @renderer = renderer
+    @ui = Clayrb::UI.new(width: W, height: H, measure_text: renderer)
+    @app = FileBrowser::App.new(@dir, ui: @ui, metrics: FileBrowser::Theme::TERMINAL,
+                                      media: FileBrowser::TerminalMedia.new, settle: 0, clock: -> { @now })
+  end
+
+  def teardown
+    remove_fixture(@dir)
+  end
+
+  def frame
+    @ui.scroll(0, 0, dt: 0.016)
+    @app.layout
+  end
+
+  def screen
+    frame
+    @renderer.to_plain(frame)
+  end
+
+  # Clicks the center of an element from the last frame.
+  def click(id, at: @now)
+    box = @ui.bounds(id) or flunk "no element #{id.inspect}"
+    x = box[:x] + (box[:width] / 2)
+    y = box[:y] + (box[:height] / 2)
+    @now = at
+    @ui.pointer(x, y, down: true)
+    @app.pointer(x, y, pressed: true)
+    @ui.pointer(x, y, down: false)
+    @app.pointer(x, y, released: true)
+    frame
+  end
+
+  def test_renders_listing_header_preview_info_and_status
+    out = screen
+    assert_includes out, "Name ^"
+    assert_includes out, "Modified"
+    %w[alpha Beta notes.txt pic.png dangling].each { |n| assert_includes out, n }
+    refute_includes out, ".dotfile"
+    assert_includes out, "DIR alpha"
+    assert_includes out, "ERR dangling"
+    assert_includes out, "Directory with 1 entry"
+    assert_includes out, "10 items (3 dirs, 7 files)"
+    assert_includes out, "1/10  alpha"
+    assert_includes out, "Hidden: off"
+  end
+
+  def test_text_preview_and_info
+    @app.select_name("notes.txt")
+    out = screen
+    assert_match(/1 first/, out)
+    assert_match(/3     indented/, out)
+    assert_match(/4 last/, out)
+    assert_match(/Lines +4/, out)
+    assert_match(/Mode +-rw/, out)
+  end
+
+  def test_image_placeholder_keeps_aspect_ratio
+    @app.select_name("pic.png")
+    out = screen
+    assert_includes out, "pic.png 640x480"
+    img = @ui.bounds(:image)
+    # Terminal cells are ~2:1, so a 4:3 image is 8:3 in cells.
+    assert_in_delta 640.0 / 480 * 2, img[:width] / img[:height], 0.35
+  end
+
+  def test_click_selects_and_double_click_opens
+    frame
+    row = @app.browser.listing.index_of("notes.txt")
+    click([:row, row])
+    assert_equal "notes.txt", @app.selected_entry.name
+    click([:row, 0], at: 200.0)
+    click([:row, 0], at: 200.1)
+    assert_equal File.join(@dir, "alpha"), @app.browser.path
+    assert_includes @renderer.to_plain(frame), "inner.rb"
+  end
+
+  def test_slow_second_click_does_not_open
+    frame
+    click([:row, 0], at: 10.0)
+    click([:row, 0], at: 11.0)
+    assert_equal @dir, @app.browser.path
+  end
+
+  def test_breadcrumbs_header_and_buttons
+    @app.go(File.join(@dir, "alpha"))
+    frame
+    crumbs = @app.browser.breadcrumbs
+    click([:crumb, crumbs.size - 2])
+    assert_equal @dir, @app.browser.path
+    click(:header_size)
+    assert_equal :size, @app.browser.listing.sort
+    assert_includes screen, "Size ^"
+    click(:hidden_button)
+    assert @app.browser.show_hidden?
+    assert_includes screen, ".dotfile"
+    click(:up_button)
+    assert_equal File.dirname(@dir), @app.browser.path
+  end
+
+  def test_keys
+    frame
+    @app.key(:end)
+    assert_equal "pic.png", @app.selected_entry.name
+    @app.key(:home)
+    @app.key(:enter)
+    assert_equal File.join(@dir, "alpha"), @app.browser.path
+    @app.key(:backspace)
+    assert_equal @dir, @app.browser.path
+    @app.key(:toggle_hidden)
+    assert @app.browser.show_hidden?
+    @app.type_char("n")
+    assert_equal "notes.txt", @app.selected_entry.name
+    refute @app.key(:bogus)
+  end
+
+  def test_big_directory_is_virtualized_and_selection_scrolls_into_view
+    1500.times { |i| File.write(File.join(@dir, format("file%04d.dat", i)), "") }
+    @app.key(:reload)
+    out = screen
+    assert_includes out, "1510 items"
+    small = frame.size
+    @app.key(:end)
+    out = screen
+    assert_includes out, "file1499.dat", "selection kept in view"
+    refute_includes out, "file0000.dat"
+    assert_operator frame.size, :<=, small + 20, "render commands don't grow with the listing"
+
+    @app.key(:home)
+    frame
+    box = @ui.bounds(:list_view)
+    @ui.pointer(box[:x] + 5, box[:y] + 5)
+    @app.wheel(-3)
+    assert_equal 9.0, @app.browser.scroll_y, "3 notches down x 3 rows"
+    out = screen
+    refute_includes out, "DIR alpha"
+    assert_includes out, @app.browser.entries[9].name
+  end
+
+  def test_scrollbar_drag
+    300.times { |i| File.write(File.join(@dir, format("f%03d", i)), "") }
+    @app.key(:reload)
+    frame
+    thumb = @ui.bounds(:thumb)
+    x = thumb[:x] + 0.5
+    y = thumb[:y] + 0.5
+    @ui.pointer(x, y, down: true)
+    @app.pointer(x, y, pressed: true)
+    @ui.pointer(x, y + 5, down: true)
+    @app.pointer(x, y + 5)
+    @app.pointer(x, y + 5, released: true)
+    assert_operator @app.browser.scroll_y, :>, 20
+  end
+
+  def test_unreadable_directory_shows_error_and_can_go_back
+    skip "root can read anything" if root?
+    locked = File.join(@dir, "locked")
+    Dir.mkdir(locked)
+    File.chmod(0o000, locked)
+    @app.go(locked)
+    assert_includes screen, "Cannot read directory: Permission denied"
+    @app.key(:parent)
+    assert_equal "locked", @app.selected_entry.name
+  end
+
+  # Regression: every clip element takes one of clay v0.14's 10 scroll slots,
+  # and preview ids change per file. Many frames of switching must not error.
+  def test_switching_previews_for_many_frames_stays_within_clay_limits
+    40.times do |i|
+      @app.key(i.even? ? :end : :home)
+      @app.select_name("notes.txt") if i % 3 == 0
+      frame
+    end
+    assert_empty @ui.context.errors
+  end
+
+  def test_terminal_input_parsing
+    frame
+    main = FileBrowser::TerminalMain
+    assert main.handle_input(@app, "\e[B\e[B")
+    assert_equal 2, @app.browser.selected
+    main.handle_input(@app, "\e[F")
+    assert_equal "pic.png", @app.selected_entry.name
+    main.handle_input(@app, "\e[H\r")
+    assert_equal File.join(@dir, "alpha"), @app.browser.path
+    main.handle_input(@app, "\x7f")
+    assert_equal @dir, @app.browser.path
+    main.handle_input(@app, "\x08")
+    assert @app.browser.show_hidden?
+    frame
+    box = @ui.bounds([:row, 4])
+    # SGR mouse press + release on row 4 (1-based cell coordinates)
+    main.handle_input(@app, "\e[<0;#{box[:x].to_i + 3};#{box[:y].to_i + 1}M\e[<0;#{box[:x].to_i + 3};#{box[:y].to_i + 1}m")
+    assert_equal 4, @app.browser.selected
+    refute main.handle_input(@app, "q")
+  end
+
+  def test_example_script_runs
+    out, err, status = Open3.capture3({ "COLUMNS" => "100", "LINES" => "25" }, RbConfig.ruby,
+                                      File.expand_path("../../examples/file_browser.rb", __dir__),
+                                      "--terminal", "--plain", "--select", "notes.txt", @dir)
+    assert status.success?, err
+    assert_includes out, "notes.txt"
+    assert_includes out, "indented"
+  end
+
+  def test_raylib_window_smoke
+    skip "set CLAYRB_GUI_TESTS=1 to open a raylib window" unless ENV["CLAYRB_GUI_TESTS"]
+
+    Dir.mktmpdir do |tmp|
+      shot = File.join(tmp, "fb.png")
+      File.binwrite(File.join(@dir, "real.png"), File.binread(Dir.glob("/usr/share/pixmaps/*.png").first)) rescue nil # rubocop:disable Style/RescueModifier
+      _out, err, status = Open3.capture3(RbConfig.ruby, File.expand_path("../../examples/file_browser.rb", __dir__),
+                                         "--frames", "15", "--select", "real.png", "--screenshot", shot, @dir)
+      assert status.success?, err
+      assert File.size?(shot), "screenshot written"
+    end
+  end
+end
