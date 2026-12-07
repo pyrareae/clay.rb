@@ -22,6 +22,10 @@ module Clayrb
       magenta: [211, 54, 130, 255].freeze
     }.freeze
 
+    # Parsed hex strings, so per-frame `bg: "#313244"` doesn't re-parse.
+    HEX_CACHE = {} # rubocop:disable Style/MutableConstant
+    HEX_CACHE_LIMIT = 1024
+
     module_function
 
     def [](*args) = coerce(args.length == 1 ? args.first : args)
@@ -31,11 +35,15 @@ module Clayrb
       case value
       when nil then nil
       when Symbol then NAMED.fetch(value) { raise ArgumentError, "unknown color #{value.inspect} (known: #{NAMED.keys.join(', ')})" }
-      when String then parse_hex(value)
+      when String
+        HEX_CACHE[value] || begin
+          HEX_CACHE.clear if HEX_CACHE.size >= HEX_CACHE_LIMIT
+          HEX_CACHE[value.frozen? ? value : value.dup.freeze] = parse_hex(value)
+        end
       when Array
         raise ArgumentError, "color arrays need 3 or 4 components, got #{value.inspect}" unless [3, 4].include?(value.length)
 
-        (value.length == 3 ? [*value, 255] : value).freeze
+        value.length == 3 ? [*value, 255].freeze : (value.frozen? ? value : value.dup.freeze)
       when Hash then [value.fetch(:r), value.fetch(:g), value.fetch(:b), value.fetch(:a, 255)].freeze
       else raise ArgumentError, "can't use #{value.inspect} as a color"
       end

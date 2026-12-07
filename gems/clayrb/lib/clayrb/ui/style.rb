@@ -16,6 +16,7 @@ module Clayrb
     def initialize(**options)
       @options = options.freeze
       @declaration = Declaration.element(options).freeze
+      @core = Core::Structs::ElementDeclaration.new(@declaration)
       freeze
     end
 
@@ -29,6 +30,10 @@ module Clayrb
     # @return [Hash] the core declaration
     # (Declarations are never mutated - merges always build new hashes.)
     def to_declaration = @declaration
+
+    # @return [Core::Structs::ElementDeclaration] the declaration converted to
+    #   a C struct once; passing it to clay each frame is a memcpy.
+    def to_core = @core
   end
 
   # Style for text elements: color:, size:, font:, spacing:, line_height:, wrap:, align:
@@ -36,6 +41,7 @@ module Clayrb
     def initialize(**options)
       @options = options.freeze
       @declaration = Declaration.text(options).freeze
+      @core = Core::Structs::TextElementConfig.new(@declaration)
       freeze
     end
   end

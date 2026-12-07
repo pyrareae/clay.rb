@@ -21,6 +21,10 @@ VALUE clayrb_string_slice_to_ruby(Clay_StringSlice s);
 void *clayrb_ptr_from_ruby(VALUE v);
 VALUE clayrb_ptr_to_ruby(void *p);
 
+/* Precompiled structs: returns the C struct held by a Structs::* object for
+ * record index `record` (CLAYRB_REC_*), raising TypeError on mismatch. */
+const void *clayrb_precompiled_data(VALUE v, int record);
+
 /* Guards and hooks injected by the generator. */
 void clayrb_require_context(void);
 void clayrb_require_layout(void);

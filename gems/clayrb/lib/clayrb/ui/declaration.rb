@@ -5,11 +5,16 @@ module Clayrb
   # Pure functions with no clay calls, so they're cheap to unit test and to cache
   # (see Clayrb::Style).
   module Declaration
-    ELEMENT_KEYS = %i[
+    require "set"
+
+    # Sets: O(1) membership for the per-call option checks.
+    ELEMENT_KEYS = Set.new(%i[
       width height padding gap direction align align_x align_y
       bg background radius border floating clip scroll image aspect_ratio custom user_data
-    ].freeze
-    TEXT_KEYS = %i[color size font spacing line_height wrap align user_data].freeze
+    ]).freeze
+    TEXT_KEYS = Set.new(%i[color size font spacing line_height wrap align user_data]).freeze
+    BORDER_KEYS = Set.new(%i[color width between]).freeze
+    FLOATING_KEYS = Set.new(%i[to parent offset expand z attach pointer clip]).freeze
 
     DIRECTIONS = {
       row: :left_to_right, left_to_right: :left_to_right, horizontal: :left_to_right,
@@ -115,7 +120,7 @@ module Clayrb
     # border: { color:, width: 2 | {left:, ...}, between: 1 }
     # An Integer width means "outside edges only", like CLAY_BORDER_OUTSIDE.
     def border(value)
-      check_keys!(value, %i[color width between], "border")
+      check_keys!(value, BORDER_KEYS, "border")
       width = case value[:width]
               when nil then 1
               when Integer then { left: value[:width], right: value[:width], top: value[:width], bottom: value[:width] }
@@ -131,7 +136,7 @@ module Clayrb
     #             expand: [w, h], z: 1, attach: [element_point, parent_point],
     #             pointer: :capture | :passthrough, clip: :none | :attached_parent }
     def floating(value)
-      check_keys!(value, %i[to parent offset expand z attach pointer clip], "floating")
+      check_keys!(value, FLOATING_KEYS, "floating")
       out = { attach_to: value.fetch(:to, :parent) }
       out[:attach_to] = :element_with_id if out[:attach_to] == :element
       out[:parent_id] = value[:parent].is_a?(Hash) ? value[:parent][:id] : value[:parent] if value[:parent]
@@ -159,11 +164,13 @@ module Clayrb
     end
 
     def check_keys!(opts, allowed, what)
-      unknown = opts.keys - allowed
-      return if unknown.empty?
+      opts.each_key { |k| raise_unknown_keys(opts, allowed, what) unless allowed.include?(k) }
+    end
 
+    def raise_unknown_keys(opts, allowed, what)
+      unknown = opts.keys.reject { |k| allowed.include?(k) }
       raise ArgumentError, "unknown #{what} option(s) #{unknown.map(&:inspect).join(', ')} " \
-                           "(valid: #{allowed.join(', ')})"
+                           "(valid: #{allowed.to_a.join(', ')})"
     end
 
     # Values under these keys are user objects passed through clay untouched;

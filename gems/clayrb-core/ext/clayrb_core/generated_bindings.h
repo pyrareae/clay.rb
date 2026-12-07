@@ -106,6 +106,52 @@ VALUE clayrb_to_ruby_Clay_ElementDeclaration(const Clay_ElementDeclaration *in);
 void clayrb_from_ruby_Clay_ErrorData(VALUE v, Clay_ErrorData *out);
 VALUE clayrb_to_ruby_Clay_ErrorData(const Clay_ErrorData *in);
 
+/* Precompiled structs (Clayrb::Core::Structs::*) */
+#define CLAYRB_REC_Clay_Dimensions 0
+#define CLAYRB_REC_Clay_Vector2 1
+#define CLAYRB_REC_Clay_Color 2
+#define CLAYRB_REC_Clay_BoundingBox 3
+#define CLAYRB_REC_Clay_ElementId 4
+#define CLAYRB_REC_Clay_CornerRadius 5
+#define CLAYRB_REC_Clay_ChildAlignment 6
+#define CLAYRB_REC_Clay_SizingMinMax 7
+#define CLAYRB_REC_Clay_SizingAxis 8
+#define CLAYRB_REC_Clay_Sizing 9
+#define CLAYRB_REC_Clay_Padding 10
+#define CLAYRB_REC_Clay_LayoutConfig 11
+#define CLAYRB_REC_Clay_TextElementConfig 12
+#define CLAYRB_REC_Clay_AspectRatioElementConfig 13
+#define CLAYRB_REC_Clay_ImageElementConfig 14
+#define CLAYRB_REC_Clay_FloatingAttachPoints 15
+#define CLAYRB_REC_Clay_FloatingElementConfig 16
+#define CLAYRB_REC_Clay_CustomElementConfig 17
+#define CLAYRB_REC_Clay_ClipElementConfig 18
+#define CLAYRB_REC_Clay_BorderWidth 19
+#define CLAYRB_REC_Clay_BorderElementConfig 20
+#define CLAYRB_REC_Clay_TextRenderData 21
+#define CLAYRB_REC_Clay_RectangleRenderData 22
+#define CLAYRB_REC_Clay_ImageRenderData 23
+#define CLAYRB_REC_Clay_CustomRenderData 24
+#define CLAYRB_REC_Clay_ClipRenderData 25
+#define CLAYRB_REC_Clay_BorderRenderData 26
+#define CLAYRB_REC_Clay_ScrollContainerData 27
+#define CLAYRB_REC_Clay_ElementData 28
+#define CLAYRB_REC_Clay_RenderCommand 29
+#define CLAYRB_REC_Clay_PointerData 30
+#define CLAYRB_REC_Clay_ElementDeclaration 31
+#define CLAYRB_REC_Clay_ErrorData 32
+
+typedef struct {
+    const char *ruby_name;
+    size_t size;
+    void (*from_ruby)(VALUE v, void *out);
+    VALUE (*to_ruby)(const void *in);
+    int has_refs;
+} clayrb_record_info;
+
+extern const clayrb_record_info clayrb_records[];
+extern const int clayrb_record_count;
+
 void clayrb_generated_init(VALUE mCore, VALUE mRaw);
 
 #endif

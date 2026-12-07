@@ -95,6 +95,33 @@ Safety rules the core enforces (instead of segfaulting):
   `LayoutStateError`. clay's own errors become `LayoutError`, or are collected
   in `context.errors` if `raise_errors = false`.
 
+## Performance
+
+`bundle exec rake bench` prints per-phase frame timings for a 1,000-row list
+(3,002 elements). Numbers below are interpreted Ruby 3.4, no YJIT:
+
+| phase | ms/frame |
+|---|---|
+| `Raw` API with literal hashes (core + clay) | 1.9 |
+| DSL, inline options | 7.0 |
+| DSL with `Clayrb::Style`s | 3.1 |
+| terminal render, 120×40 | 2.5 |
+
+Tips:
+
+- **Use `Clayrb::Style` for anything declared per frame.** A style is
+  translated and converted to a C struct once (`Style#to_core`); using it is a
+  memcpy, and per-use overrides are applied field by field in C.
+- At the core level, `Clayrb::Core::Structs::<Name>.new(hash)` precompiles any
+  clay struct. The objects own their strings and referenced Ruby objects, and
+  are accepted anywhere a Hash is (`Raw.configure_open_element(decl)`,
+  `Raw.configure_open_element_with(decl, overrides)`,
+  `Raw.open_text_element(text, config, overrides)`).
+- Element ids are hashed once and cached per UI.
+- clay v0.14 doesn't cull off-screen *background rectangles* (text and
+  borders are culled), so long lists of backgrounds still emit commands.
+  Upstream `main` has reworked this code.
+
 ## Tests
 
 ```sh

@@ -80,6 +80,31 @@ module ClayrbGen
       :unsupported
     end
 
+    # Structs that get a Clayrb::Core::Structs class (convert once, reuse).
+    def precompilable?(rec)
+      rec[:kind] == "struct" && !Overrides::CUSTOM_RECORDS.key?(rec[:name])
+    end
+
+    def precompiled_records = @records.values.select { |r| precompilable?(r) }
+
+    # Does converting this record allocate strings or reference Ruby objects
+    # (so a precompiled copy must own memory / keep objects alive)?
+    def has_refs?(fields, seen = Set.new)
+      fields.any? do |f|
+        next has_refs?(f[:anonymous][:fields], seen) if f[:anonymous]
+        next false unless f[:type]
+
+        case kind_of(f[:type])
+        when :ptr then true
+        when :custom then !Overrides::CUSTOM_RECORDS[f[:type][:base]][:from].nil?
+        when :record, :union
+          base = f[:type][:base]
+          !seen.include?(base) && has_refs?(@records[base][:fields], seen | [base])
+        else false
+        end
+      end
+    end
+
     def scalar_record?(rec)
       rec[:fields].all? { |f| f[:type] && !f[:array] && %i[float int].include?(kind_of(f[:type])) }
     end
@@ -184,6 +209,12 @@ module ClayrbGen
     def emit_from_ruby(rec)
       name = rec[:name]
       out = +"void clayrb_from_ruby_#{name}(VALUE v, #{name} *out) {\n"
+      if precompilable?(rec)
+        out << "    if (RB_TYPE_P(v, T_DATA)) {\n"
+        out << "        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_#{name});\n"
+        out << "        memcpy(out, pre, sizeof(*out));\n"
+        out << "        return;\n    }\n"
+      end
       if scalar_record?(rec)
         fields = rec[:fields]
         out << "    if (RB_TYPE_P(v, T_ARRAY)) {\n"
@@ -362,6 +393,21 @@ module ClayrbGen
         out << "void clayrb_from_ruby_#{r[:name]}(VALUE v, #{r[:name]} *out);\n"
         out << "VALUE clayrb_to_ruby_#{r[:name]}(const #{r[:name]} *in);\n" if r[:kind] == "struct"
       end
+      out << "\n/* Precompiled structs (Clayrb::Core::Structs::*) */\n"
+      precompiled_records.each_with_index { |r, i| out << "#define CLAYRB_REC_#{r[:name]} #{i}\n" }
+      out << <<~C
+
+        typedef struct {
+            const char *ruby_name;
+            size_t size;
+            void (*from_ruby)(VALUE v, void *out);
+            VALUE (*to_ruby)(const void *in);
+            int has_refs;
+        } clayrb_record_info;
+
+        extern const clayrb_record_info clayrb_records[];
+        extern const int clayrb_record_count;
+      C
       out << "\nvoid clayrb_generated_init(VALUE mCore, VALUE mRaw);\n\n#endif\n"
     end
 
@@ -399,6 +445,18 @@ module ClayrbGen
 
       C
       out << body
+      precompiled_records.each do |r|
+        n = r[:name]
+        out << "static void clayrb_from_ruby_any_#{n}(VALUE v, void *out) { clayrb_from_ruby_#{n}(v, (#{n} *)out); }\n"
+        out << "static VALUE clayrb_to_ruby_any_#{n}(const void *in) { return clayrb_to_ruby_#{n}((const #{n} *)in); }\n"
+      end
+      out << "\nconst clayrb_record_info clayrb_records[] = {\n"
+      precompiled_records.each do |r|
+        n = r[:name]
+        out << "    { \"#{Overrides.ruby_enum_module(n)}\", sizeof(#{n}), clayrb_from_ruby_any_#{n}, " \
+               "clayrb_to_ruby_any_#{n}, #{has_refs?(r[:fields]) ? 1 : 0} },\n"
+      end
+      out << "};\nconst int clayrb_record_count = #{precompiled_records.length};\n\n"
       out << "void clayrb_generated_init(VALUE mCore, VALUE mRaw) {\n"
       @symbols.sort.each { |s| out << "    clayrb_sym_#{s} = ID2SYM(rb_intern(\"#{s}\"));\n" }
       out << "\n"

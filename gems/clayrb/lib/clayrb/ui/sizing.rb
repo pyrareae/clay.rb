@@ -6,11 +6,18 @@ module Clayrb
   module Sizing
     extend self
 
+    GROW = { type: :grow }.freeze
+    FIT = { type: :fit }.freeze
+
     # Fill available space, optionally clamped.
-    def grow(min: 0, max: 0) = { type: :grow, size: { min_max: [min, max] } }.freeze
+    def grow(min: 0, max: 0)
+      min.zero? && max.zero? ? GROW : { type: :grow, size: { min_max: [min, max] } }.freeze
+    end
 
     # Shrink-wrap the content (clay's default), optionally clamped.
-    def fit(min: 0, max: 0) = { type: :fit, size: { min_max: [min, max] } }.freeze
+    def fit(min: 0, max: 0)
+      min.zero? && max.zero? ? FIT : { type: :fit, size: { min_max: [min, max] } }.freeze
+    end
 
     # Exactly n units.
     def fixed(n) = { type: :fixed, size: { min_max: [n, n] } }.freeze
@@ -23,8 +30,8 @@ module Clayrb
     def coerce(value)
       case value
       when nil then nil
-      when :grow then grow
-      when :fit then fit
+      when :grow then GROW
+      when :fit then FIT
       when Numeric then fixed(value)
       when /\A(\d+(?:\.\d+)?)%\z/ then percent(Regexp.last_match(1).to_f / 100)
       when Hash then value

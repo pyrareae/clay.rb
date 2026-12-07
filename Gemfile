@@ -16,4 +16,5 @@ group :development do
   gem "minitest", "~> 5.25"
   gem "rake", "~> 13.0"
   gem "rake-compiler", "~> 1.2"
+  gem "stackprof", "~> 0.2", require: false
 end

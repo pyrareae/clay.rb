@@ -6,3 +6,5 @@ gems/clayrb-core/lib/clayrb/*.bundle
 .bundle/
 # raylib demo screenshots
 *.png
+# Claude Code agent worktrees
+.claude/worktrees/

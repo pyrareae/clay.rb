@@ -8,7 +8,7 @@ class DeclarationTest < Minitest::Test
 
   def test_sizing_values
     decl = D.element(width: :grow, height: 10)
-    assert_equal({ type: :grow, size: { min_max: [0, 0] } }, decl[:layout][:sizing][:width])
+    assert_equal({ type: :grow }, decl[:layout][:sizing][:width])
     assert_equal({ type: :fixed, size: { min_max: [10, 10] } }, decl[:layout][:sizing][:height])
     assert_equal({ type: :percent, size: { percent: 0.25 } }, D.element(width: "25%")[:layout][:sizing][:width])
     assert_equal({ type: :grow, size: { min_max: [5, 9] } }, D.element(width: Clayrb::Sizing.grow(min: 5, max: 9))[:layout][:sizing][:width])
@@ -86,6 +86,12 @@ class ColorTest < Minitest::Test
     assert_equal [1, 2, 3, 255], C[{ r: 1, g: 2, b: 3 }]
   end
 
+  def test_does_not_freeze_callers_array
+    mine = [1, 2, 3, 4]
+    C[mine]
+    refute mine.frozen?
+  end
+
   def test_errors
     assert_raises(ArgumentError) { C[:chartreuse] }
     assert_raises(ArgumentError) { C["#12"] }
@@ -101,6 +107,13 @@ class StyleTest < Minitest::Test
     combined = base + { gap: 2, bg: :white }
     assert_equal({ layout: { padding: 1, child_gap: 2 }, background_color: [255, 255, 255, 255] }, combined.to_declaration)
     assert_equal :black, base.options[:bg], "merge must not mutate the original"
+  end
+
+  def test_styles_are_precompiled_to_c_structs
+    style = Clayrb::Style.new(padding: 1, bg: :black)
+    assert_kind_of Clayrb::Core::Structs::ElementDeclaration, style.to_core
+    assert_equal 1, style.to_core.to_h[:layout][:padding][:left]
+    assert_kind_of Clayrb::Core::Structs::TextElementConfig, Clayrb::Style.text(size: 3).to_core
   end
 
   def test_invalid_style_fails_at_definition_time

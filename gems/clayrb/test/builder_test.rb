@@ -31,6 +31,20 @@ class BuilderTest < Minitest::Test
     assert_nil @ui.bounds(:missing)
   end
 
+  def test_element_ids_are_cached_precompiled_structs
+    id = @ui.element_id(:thing)
+    assert_kind_of Clayrb::Core::Structs::ElementId, id
+    assert_same id, @ui.element_id(:thing)
+    assert_equal "thing", id.to_h[:string_id]
+    assert_equal Clayrb::Core::Raw.hash_string("row", 2, 0)[:id], @ui.element_id([:row, 2]).to_h[:id]
+  end
+
+  def test_style_overrides_merge_nested_fields
+    style = Clayrb::Style.new(width: 10, height: 4, padding: 1, bg: :gray)
+    cmds = @ui.layout { |c| c.box(:o, style, height: 2) { c.text "x" } } # height overrides, width kept
+    assert_equal [[:rectangle, 0, 0, 10, 2], [:text, 1, 1, 1, 1]], rects(cmds)
+  end
+
   def test_styles_with_overrides
     card = Clayrb::Style.new(padding: 2, bg: :gray, width: 10, height: 4)
     cmds = @ui.layout do |c|

@@ -400,13 +400,55 @@ void clayrb_before_close_element(void) {
 
 void clayrb_after_close_element(void) { clayrb_current->depth--; }
 
+/* ------------------------------------------------------------------------ */
+/* Ownership for precompiled structs                                        */
+/* ------------------------------------------------------------------------ */
+/*
+ * While a Clayrb::Core::Structs object converts its Hash, strings and void*
+ * values must outlive any single frame, so they're owned by the object
+ * instead of the per-frame scratch arena / registry:
+ *   - strings are malloc'd and freed with the object
+ *   - void* values point at a malloc'd "cell" holding the VALUE (marked by
+ *     the object). Cells are tagged with bit 0 so clayrb_ptr_to_ruby can tell
+ *     them from per-frame registry indices, which are encoded as even numbers.
+ */
+typedef struct {
+    void **allocs;
+    long count, cap;
+    VALUE refs; /* Array of Ruby objects held by cells */
+} clayrb_owner;
+
+static clayrb_owner *clayrb_alloc_owner = NULL;
+
+static void *owner_alloc(clayrb_owner *o, size_t n) {
+    if (o->count == o->cap) {
+        o->cap = o->cap ? o->cap * 2 : 4;
+        REALLOC_N(o->allocs, void *, o->cap);
+    }
+    void *p = xmalloc(n ? n : 1);
+    o->allocs[o->count++] = p;
+    return p;
+}
+
+static void owner_free(clayrb_owner *o) {
+    for (long i = 0; i < o->count; i++) xfree(o->allocs[i]);
+    xfree(o->allocs);
+    o->allocs = NULL;
+    o->count = o->cap = 0;
+}
+
 Clay_String clayrb_string_from_ruby(VALUE v) {
-    clayrb_require_context();
     if (RB_SYMBOL_P(v)) v = rb_sym2str(v);
     StringValue(v);
     long len = RSTRING_LEN(v);
     if (len > INT32_MAX) rb_raise(rb_eArgError, "string too long for clay");
-    char *buf = scratch_alloc(&clayrb_current->scratch, (size_t)len);
+    char *buf;
+    if (clayrb_alloc_owner) {
+        buf = owner_alloc(clayrb_alloc_owner, (size_t)len);
+    } else {
+        clayrb_require_context();
+        buf = scratch_alloc(&clayrb_current->scratch, (size_t)len);
+    }
     memcpy(buf, RSTRING_PTR(v), (size_t)len);
     Clay_String s = { false, (int32_t)len, buf };
     return s;
@@ -424,17 +466,159 @@ VALUE clayrb_string_slice_to_ruby(Clay_StringSlice s) {
 
 void *clayrb_ptr_from_ruby(VALUE v) {
     if (NIL_P(v)) return NULL;
+    if (clayrb_alloc_owner) {
+        VALUE *cell = owner_alloc(clayrb_alloc_owner, sizeof(VALUE));
+        *cell = v;
+        rb_ary_push(clayrb_alloc_owner->refs, v);
+        return (void *)((uintptr_t)cell | 1);
+    }
     clayrb_require_context();
     rb_ary_push(clayrb_current->frame_objects, v);
-    return (void *)(uintptr_t)RARRAY_LEN(clayrb_current->frame_objects);
+    return (void *)((uintptr_t)RARRAY_LEN(clayrb_current->frame_objects) << 1);
 }
 
 VALUE clayrb_ptr_to_ruby(void *p) {
+    uintptr_t bits = (uintptr_t)p;
+    if (!bits) return Qnil;
+    if (bits & 1) return *(VALUE *)(bits & ~(uintptr_t)1); /* precompiled cell */
     clayrb_context *ctx = clayrb_ptr_ctx ? clayrb_ptr_ctx : clayrb_current;
-    if (!p || !ctx) return Qnil;
-    long idx = (long)(uintptr_t)p - 1;
+    if (!ctx) return Qnil;
+    long idx = (long)(bits >> 1) - 1;
     if (idx < 0 || idx >= RARRAY_LEN(ctx->frame_objects)) return Qnil;
     return rb_ary_entry(ctx->frame_objects, idx);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Clayrb::Core::Structs::* - convert once, reuse every frame               */
+/* ------------------------------------------------------------------------ */
+
+typedef struct {
+    int record;     /* index into clayrb_records */
+    void *data;     /* the C struct */
+    clayrb_owner owner;
+} clayrb_precompiled;
+
+static VALUE mStructs, cStruct;
+static ID id_record_index;
+
+static void precompiled_mark(void *p) {
+    VALUE refs = ((clayrb_precompiled *)p)->owner.refs;
+    rb_gc_mark(refs);
+    /* Cells hold raw VALUEs, so every referenced object must be pinned
+     * (rb_gc_mark pins; the Array alone would let compaction move them). */
+    if (RB_TYPE_P(refs, T_ARRAY))
+        for (long i = 0; i < RARRAY_LEN(refs); i++) rb_gc_mark(RARRAY_AREF(refs, i));
+}
+
+static void precompiled_free(void *p) {
+    clayrb_precompiled *pc = p;
+    owner_free(&pc->owner);
+    xfree(pc->data);
+    xfree(pc);
+}
+
+static size_t precompiled_memsize(const void *p) {
+    const clayrb_precompiled *pc = p;
+    return sizeof(*pc) + (pc->data ? clayrb_records[pc->record].size : 0);
+}
+
+static const rb_data_type_t precompiled_type = {
+    "Clayrb::Core::Struct",
+    { precompiled_mark, precompiled_free, precompiled_memsize },
+    0, 0, RUBY_TYPED_FREE_IMMEDIATELY
+};
+
+static VALUE precompiled_alloc(VALUE klass) {
+    clayrb_precompiled *pc;
+    VALUE obj = TypedData_Make_Struct(klass, clayrb_precompiled, &precompiled_type, pc);
+    pc->record = -1;
+    pc->owner.refs = Qnil;
+    return obj;
+}
+
+/* Called by generated converters when handed a T_DATA value. Returns the C
+ * struct to copy, or raises. Objects that own strings/refs are kept alive for
+ * the rest of the frame, since clay and the render commands point into them. */
+const void *clayrb_precompiled_data(VALUE v, int record) {
+    if (!rb_typeddata_is_kind_of(v, &precompiled_type))
+        rb_raise(rb_eTypeError, "%s: expected a Hash or Structs::%s, got %"PRIsVALUE,
+                 clayrb_records[record].ruby_name, clayrb_records[record].ruby_name, rb_obj_class(v));
+    clayrb_precompiled *pc = RTYPEDDATA_DATA(v);
+    if (pc->record != record)
+        rb_raise(rb_eTypeError, "expected Structs::%s, got Structs::%s",
+                 clayrb_records[record].ruby_name, clayrb_records[pc->record].ruby_name);
+    if (clayrb_records[record].has_refs) {
+        if (clayrb_alloc_owner)
+            rb_ary_push(clayrb_alloc_owner->refs, v); /* nested in another precompile */
+        else if (clayrb_current)
+            rb_ary_push(clayrb_current->frame_objects, v);
+    }
+    return pc->data;
+}
+
+typedef struct {
+    clayrb_precompiled *pc;
+    VALUE hash;
+    clayrb_owner *saved;
+} precompile_args;
+
+static VALUE precompile_body(VALUE arg) {
+    precompile_args *a = (precompile_args *)arg;
+    clayrb_records[a->pc->record].from_ruby(a->hash, a->pc->data);
+    return Qnil;
+}
+
+static VALUE precompile_ensure(VALUE arg) {
+    clayrb_alloc_owner = ((precompile_args *)arg)->saved;
+    return Qnil;
+}
+
+/* Structs::Foo.new(hash = {}) */
+static VALUE precompiled_initialize(int argc, VALUE *argv, VALUE self) {
+    VALUE hash;
+    rb_scan_args(argc, argv, "01", &hash);
+    clayrb_precompiled *pc;
+    TypedData_Get_Struct(self, clayrb_precompiled, &precompiled_type, pc);
+    if (pc->data) rb_raise(rb_eFrozenError, "already initialized");
+
+    VALUE idx = rb_ivar_get(rb_obj_class(self), id_record_index);
+    if (NIL_P(idx)) rb_raise(rb_eTypeError, "Clayrb::Core::Struct is abstract");
+    pc->record = NUM2INT(idx);
+    pc->data = xcalloc(1, clayrb_records[pc->record].size);
+    pc->owner.refs = rb_ary_new();
+
+    if (!NIL_P(hash)) {
+        precompile_args a = { pc, hash, clayrb_alloc_owner };
+        clayrb_alloc_owner = &pc->owner;
+        rb_ensure(precompile_body, (VALUE)&a, precompile_ensure, (VALUE)&a);
+    }
+    rb_obj_freeze(pc->owner.refs);
+    return rb_obj_freeze(self);
+}
+
+static VALUE precompiled_to_h(VALUE self) {
+    clayrb_precompiled *pc;
+    TypedData_Get_Struct(self, clayrb_precompiled, &precompiled_type, pc);
+    return clayrb_records[pc->record].to_ruby(pc->data);
+}
+
+/* Apply a Hash on top of a copy of this struct, returning a new frozen
+ * object (fields absent from the Hash keep this struct's values). */
+static VALUE precompiled_merge(VALUE self, VALUE hash) {
+    clayrb_precompiled *src;
+    TypedData_Get_Struct(self, clayrb_precompiled, &precompiled_type, src);
+    VALUE obj = precompiled_alloc(rb_obj_class(self));
+    clayrb_precompiled *pc = RTYPEDDATA_DATA(obj);
+    pc->record = src->record;
+    pc->data = xmalloc(clayrb_records[pc->record].size);
+    memcpy(pc->data, src->data, clayrb_records[pc->record].size);
+    /* keep the source's owned strings/refs alive: hold the source itself */
+    pc->owner.refs = rb_ary_new_from_args(1, self);
+    precompile_args a = { pc, hash, clayrb_alloc_owner };
+    clayrb_alloc_owner = &pc->owner;
+    rb_ensure(precompile_body, (VALUE)&a, precompile_ensure, (VALUE)&a);
+    rb_obj_freeze(pc->owner.refs);
+    return rb_obj_freeze(obj);
 }
 
 void clayrb_raise_type(VALUE v, const char *type) {
@@ -594,14 +778,31 @@ static VALUE raw_end_layout(VALUE self) {
     return commands;
 }
 
-/* open_text_element(text, config = nil) */
+/* configure_open_element_with(base, overrides)
+ * base: Hash or Structs::ElementDeclaration; overrides: Hash applied on top
+ * (keys present in overrides win, nested structs are merged field by field). */
+static VALUE raw_configure_open_element_with(VALUE self, VALUE base, VALUE overrides) {
+    clayrb_require_layout();
+    Clay_ElementDeclaration d;
+    memset(&d, 0, sizeof(d));
+    if (!NIL_P(base)) clayrb_from_ruby_Clay_ElementDeclaration(base, &d);
+    if (!NIL_P(overrides)) clayrb_from_ruby_Clay_ElementDeclaration(overrides, &d);
+    clayrb_before_configure();
+    Clay__ConfigureOpenElement(d);
+    clayrb_after_configure();
+    clayrb_after_call();
+    return Qnil;
+}
+
+/* open_text_element(text, config = nil, overrides = nil) */
 static VALUE raw_open_text_element(int argc, VALUE *argv, VALUE self) {
-    VALUE text, config;
-    rb_scan_args(argc, argv, "11", &text, &config);
+    VALUE text, config, overrides;
+    rb_scan_args(argc, argv, "12", &text, &config, &overrides);
     clayrb_require_layout();
     Clay_TextElementConfig c;
     memset(&c, 0, sizeof(c));
     if (!NIL_P(config)) clayrb_from_ruby_Clay_TextElementConfig(config, &c);
+    if (!NIL_P(overrides)) clayrb_from_ruby_Clay_TextElementConfig(overrides, &c);
     Clay_String s = clayrb_string_from_ruby(text);
     clayrb_ensure_configured();
     Clay__OpenTextElement(s, Clay__StoreTextElementConfig(c));
@@ -683,8 +884,21 @@ RUBY_FUNC_EXPORTED void Init_clayrb_core(void) {
     rb_define_module_function(mRaw, "begin_layout", raw_begin_layout, 0);
     rb_define_module_function(mRaw, "end_layout", raw_end_layout, 0);
     rb_define_module_function(mRaw, "open_text_element", raw_open_text_element, -1);
+    rb_define_module_function(mRaw, "configure_open_element_with", raw_configure_open_element_with, 2);
     rb_define_module_function(mRaw, "on_hover", raw_on_hover, -1);
     rb_define_module_function(mRaw, "get_pointer_over_ids", raw_get_pointer_over_ids, 0);
 
     clayrb_generated_init(mCore, mRaw);
+
+    id_record_index = rb_intern("@record_index");
+    mStructs = rb_define_module_under(mCore, "Structs");
+    cStruct = rb_define_class_under(mCore, "Struct", rb_cObject);
+    rb_define_alloc_func(cStruct, precompiled_alloc);
+    rb_define_method(cStruct, "initialize", precompiled_initialize, -1);
+    rb_define_method(cStruct, "to_h", precompiled_to_h, 0);
+    rb_define_method(cStruct, "merge", precompiled_merge, 1);
+    for (int i = 0; i < clayrb_record_count; i++) {
+        VALUE klass = rb_define_class_under(mStructs, clayrb_records[i].ruby_name, cStruct);
+        rb_ivar_set(klass, id_record_index, INT2NUM(i));
+    }
 }

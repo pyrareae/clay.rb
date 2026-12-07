@@ -31,6 +31,11 @@ namespace :test do
   task integration: :compile
 end
 
+desc "Per-phase frame timings (ROWS=1000)"
+task bench: :compile do
+  ruby "bench/frame_bench.rb", ENV.fetch("ROWS", "1000")
+end
+
 desc "Run every gem's tests, then the integration suite"
 task test: GEMS.map { |g| "test:#{g}" } + ["test:integration"]
 

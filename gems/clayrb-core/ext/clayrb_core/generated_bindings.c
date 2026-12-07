@@ -532,6 +532,11 @@ VALUE clayrb_enum_to_ruby_Clay_ErrorType(int v) {
 }
 
 void clayrb_from_ruby_Clay_Dimensions(VALUE v, Clay_Dimensions *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_Dimensions);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (RB_TYPE_P(v, T_ARRAY)) {
         long n = RARRAY_LEN(v);
         if (n > 2) rb_raise(rb_eArgError, "Clay_Dimensions takes at most 2 values (width, height), got %ld", n);
@@ -566,6 +571,11 @@ VALUE clayrb_to_ruby_Clay_Dimensions(const Clay_Dimensions *in) {
 }
 
 void clayrb_from_ruby_Clay_Vector2(VALUE v, Clay_Vector2 *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_Vector2);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (RB_TYPE_P(v, T_ARRAY)) {
         long n = RARRAY_LEN(v);
         if (n > 2) rb_raise(rb_eArgError, "Clay_Vector2 takes at most 2 values (x, y), got %ld", n);
@@ -600,6 +610,11 @@ VALUE clayrb_to_ruby_Clay_Vector2(const Clay_Vector2 *in) {
 }
 
 void clayrb_from_ruby_Clay_Color(VALUE v, Clay_Color *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_Color);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (RB_TYPE_P(v, T_ARRAY)) {
         long n = RARRAY_LEN(v);
         if (n > 4) rb_raise(rb_eArgError, "Clay_Color takes at most 4 values (r, g, b, a), got %ld", n);
@@ -648,6 +663,11 @@ VALUE clayrb_to_ruby_Clay_Color(const Clay_Color *in) {
 }
 
 void clayrb_from_ruby_Clay_BoundingBox(VALUE v, Clay_BoundingBox *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_BoundingBox);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (RB_TYPE_P(v, T_ARRAY)) {
         long n = RARRAY_LEN(v);
         if (n > 4) rb_raise(rb_eArgError, "Clay_BoundingBox takes at most 4 values (x, y, width, height), got %ld", n);
@@ -696,6 +716,11 @@ VALUE clayrb_to_ruby_Clay_BoundingBox(const Clay_BoundingBox *in) {
 }
 
 void clayrb_from_ruby_Clay_ElementId(VALUE v, Clay_ElementId *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_ElementId);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_ElementId");
     long matched0 = 0;
     VALUE f0;
@@ -728,6 +753,11 @@ VALUE clayrb_to_ruby_Clay_ElementId(const Clay_ElementId *in) {
 }
 
 void clayrb_from_ruby_Clay_CornerRadius(VALUE v, Clay_CornerRadius *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_CornerRadius);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (RB_TYPE_P(v, T_ARRAY)) {
         long n = RARRAY_LEN(v);
         if (n > 4) rb_raise(rb_eArgError, "Clay_CornerRadius takes at most 4 values (top_left, top_right, bottom_left, bottom_right), got %ld", n);
@@ -776,6 +806,11 @@ VALUE clayrb_to_ruby_Clay_CornerRadius(const Clay_CornerRadius *in) {
 }
 
 void clayrb_from_ruby_Clay_ChildAlignment(VALUE v, Clay_ChildAlignment *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_ChildAlignment);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_ChildAlignment");
     long matched0 = 0;
     VALUE f0;
@@ -798,6 +833,11 @@ VALUE clayrb_to_ruby_Clay_ChildAlignment(const Clay_ChildAlignment *in) {
 }
 
 void clayrb_from_ruby_Clay_SizingMinMax(VALUE v, Clay_SizingMinMax *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_SizingMinMax);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (RB_TYPE_P(v, T_ARRAY)) {
         long n = RARRAY_LEN(v);
         if (n > 2) rb_raise(rb_eArgError, "Clay_SizingMinMax takes at most 2 values (min, max), got %ld", n);
@@ -832,6 +872,11 @@ VALUE clayrb_to_ruby_Clay_SizingMinMax(const Clay_SizingMinMax *in) {
 }
 
 void clayrb_from_ruby_Clay_SizingAxis(VALUE v, Clay_SizingAxis *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_SizingAxis);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_SizingAxis");
     long matched0 = 0;
     VALUE f0;
@@ -874,6 +919,11 @@ VALUE clayrb_to_ruby_Clay_SizingAxis(const Clay_SizingAxis *in) {
 }
 
 void clayrb_from_ruby_Clay_Sizing(VALUE v, Clay_Sizing *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_Sizing);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_Sizing");
     long matched0 = 0;
     VALUE f0;
@@ -896,6 +946,11 @@ VALUE clayrb_to_ruby_Clay_Sizing(const Clay_Sizing *in) {
 }
 
 void clayrb_from_ruby_Clay_Padding(VALUE v, Clay_Padding *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_Padding);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (RB_TYPE_P(v, T_ARRAY)) {
         long n = RARRAY_LEN(v);
         if (n > 4) rb_raise(rb_eArgError, "Clay_Padding takes at most 4 values (left, right, top, bottom), got %ld", n);
@@ -944,6 +999,11 @@ VALUE clayrb_to_ruby_Clay_Padding(const Clay_Padding *in) {
 }
 
 void clayrb_from_ruby_Clay_LayoutConfig(VALUE v, Clay_LayoutConfig *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_LayoutConfig);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_LayoutConfig");
     long matched0 = 0;
     VALUE f0;
@@ -981,6 +1041,11 @@ VALUE clayrb_to_ruby_Clay_LayoutConfig(const Clay_LayoutConfig *in) {
 }
 
 void clayrb_from_ruby_Clay_TextElementConfig(VALUE v, Clay_TextElementConfig *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_TextElementConfig);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_TextElementConfig");
     long matched0 = 0;
     VALUE f0;
@@ -1033,6 +1098,11 @@ VALUE clayrb_to_ruby_Clay_TextElementConfig(const Clay_TextElementConfig *in) {
 }
 
 void clayrb_from_ruby_Clay_AspectRatioElementConfig(VALUE v, Clay_AspectRatioElementConfig *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_AspectRatioElementConfig);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (RB_TYPE_P(v, T_ARRAY)) {
         long n = RARRAY_LEN(v);
         if (n > 1) rb_raise(rb_eArgError, "Clay_AspectRatioElementConfig takes at most 1 values (aspect_ratio), got %ld", n);
@@ -1060,6 +1130,11 @@ VALUE clayrb_to_ruby_Clay_AspectRatioElementConfig(const Clay_AspectRatioElement
 }
 
 void clayrb_from_ruby_Clay_ImageElementConfig(VALUE v, Clay_ImageElementConfig *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_ImageElementConfig);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_ImageElementConfig");
     long matched0 = 0;
     VALUE f0;
@@ -1077,6 +1152,11 @@ VALUE clayrb_to_ruby_Clay_ImageElementConfig(const Clay_ImageElementConfig *in) 
 }
 
 void clayrb_from_ruby_Clay_FloatingAttachPoints(VALUE v, Clay_FloatingAttachPoints *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_FloatingAttachPoints);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_FloatingAttachPoints");
     long matched0 = 0;
     VALUE f0;
@@ -1099,6 +1179,11 @@ VALUE clayrb_to_ruby_Clay_FloatingAttachPoints(const Clay_FloatingAttachPoints *
 }
 
 void clayrb_from_ruby_Clay_FloatingElementConfig(VALUE v, Clay_FloatingElementConfig *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_FloatingElementConfig);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_FloatingElementConfig");
     long matched0 = 0;
     VALUE f0;
@@ -1151,6 +1236,11 @@ VALUE clayrb_to_ruby_Clay_FloatingElementConfig(const Clay_FloatingElementConfig
 }
 
 void clayrb_from_ruby_Clay_CustomElementConfig(VALUE v, Clay_CustomElementConfig *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_CustomElementConfig);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_CustomElementConfig");
     long matched0 = 0;
     VALUE f0;
@@ -1168,6 +1258,11 @@ VALUE clayrb_to_ruby_Clay_CustomElementConfig(const Clay_CustomElementConfig *in
 }
 
 void clayrb_from_ruby_Clay_ClipElementConfig(VALUE v, Clay_ClipElementConfig *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_ClipElementConfig);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_ClipElementConfig");
     long matched0 = 0;
     VALUE f0;
@@ -1195,6 +1290,11 @@ VALUE clayrb_to_ruby_Clay_ClipElementConfig(const Clay_ClipElementConfig *in) {
 }
 
 void clayrb_from_ruby_Clay_BorderWidth(VALUE v, Clay_BorderWidth *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_BorderWidth);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (RB_TYPE_P(v, T_ARRAY)) {
         long n = RARRAY_LEN(v);
         if (n > 5) rb_raise(rb_eArgError, "Clay_BorderWidth takes at most 5 values (left, right, top, bottom, between_children), got %ld", n);
@@ -1250,6 +1350,11 @@ VALUE clayrb_to_ruby_Clay_BorderWidth(const Clay_BorderWidth *in) {
 }
 
 void clayrb_from_ruby_Clay_BorderElementConfig(VALUE v, Clay_BorderElementConfig *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_BorderElementConfig);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_BorderElementConfig");
     long matched0 = 0;
     VALUE f0;
@@ -1272,6 +1377,11 @@ VALUE clayrb_to_ruby_Clay_BorderElementConfig(const Clay_BorderElementConfig *in
 }
 
 void clayrb_from_ruby_Clay_TextRenderData(VALUE v, Clay_TextRenderData *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_TextRenderData);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_TextRenderData");
     long matched0 = 0;
     VALUE f0;
@@ -1310,6 +1420,11 @@ VALUE clayrb_to_ruby_Clay_TextRenderData(const Clay_TextRenderData *in) {
 }
 
 void clayrb_from_ruby_Clay_RectangleRenderData(VALUE v, Clay_RectangleRenderData *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_RectangleRenderData);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_RectangleRenderData");
     long matched0 = 0;
     VALUE f0;
@@ -1332,6 +1447,11 @@ VALUE clayrb_to_ruby_Clay_RectangleRenderData(const Clay_RectangleRenderData *in
 }
 
 void clayrb_from_ruby_Clay_ImageRenderData(VALUE v, Clay_ImageRenderData *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_ImageRenderData);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_ImageRenderData");
     long matched0 = 0;
     VALUE f0;
@@ -1359,6 +1479,11 @@ VALUE clayrb_to_ruby_Clay_ImageRenderData(const Clay_ImageRenderData *in) {
 }
 
 void clayrb_from_ruby_Clay_CustomRenderData(VALUE v, Clay_CustomRenderData *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_CustomRenderData);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_CustomRenderData");
     long matched0 = 0;
     VALUE f0;
@@ -1386,6 +1511,11 @@ VALUE clayrb_to_ruby_Clay_CustomRenderData(const Clay_CustomRenderData *in) {
 }
 
 void clayrb_from_ruby_Clay_ClipRenderData(VALUE v, Clay_ClipRenderData *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_ClipRenderData);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_ClipRenderData");
     long matched0 = 0;
     VALUE f0;
@@ -1408,6 +1538,11 @@ VALUE clayrb_to_ruby_Clay_ClipRenderData(const Clay_ClipRenderData *in) {
 }
 
 void clayrb_from_ruby_Clay_BorderRenderData(VALUE v, Clay_BorderRenderData *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_BorderRenderData);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_BorderRenderData");
     long matched0 = 0;
     VALUE f0;
@@ -1466,6 +1601,11 @@ void clayrb_from_ruby_Clay_RenderData(VALUE v, Clay_RenderData *out) {
 }
 
 void clayrb_from_ruby_Clay_ScrollContainerData(VALUE v, Clay_ScrollContainerData *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_ScrollContainerData);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_ScrollContainerData");
     long matched0 = 0;
     VALUE f0;
@@ -1499,6 +1639,11 @@ VALUE clayrb_to_ruby_Clay_ScrollContainerData(const Clay_ScrollContainerData *in
 }
 
 void clayrb_from_ruby_Clay_ElementData(VALUE v, Clay_ElementData *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_ElementData);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_ElementData");
     long matched0 = 0;
     VALUE f0;
@@ -1521,6 +1666,11 @@ VALUE clayrb_to_ruby_Clay_ElementData(const Clay_ElementData *in) {
 }
 
 void clayrb_from_ruby_Clay_RenderCommand(VALUE v, Clay_RenderCommand *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_RenderCommand);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_RenderCommand");
     long matched0 = 0;
     VALUE f0;
@@ -1576,6 +1726,11 @@ VALUE clayrb_to_ruby_Clay_RenderCommand(const Clay_RenderCommand *in) {
 }
 
 void clayrb_from_ruby_Clay_PointerData(VALUE v, Clay_PointerData *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_PointerData);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_PointerData");
     long matched0 = 0;
     VALUE f0;
@@ -1598,6 +1753,11 @@ VALUE clayrb_to_ruby_Clay_PointerData(const Clay_PointerData *in) {
 }
 
 void clayrb_from_ruby_Clay_ElementDeclaration(VALUE v, Clay_ElementDeclaration *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_ElementDeclaration);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_ElementDeclaration");
     long matched0 = 0;
     VALUE f0;
@@ -1665,6 +1825,11 @@ VALUE clayrb_to_ruby_Clay_ElementDeclaration(const Clay_ElementDeclaration *in) 
 }
 
 void clayrb_from_ruby_Clay_ErrorData(VALUE v, Clay_ErrorData *out) {
+    if (RB_TYPE_P(v, T_DATA)) {
+        const void *pre = clayrb_precompiled_data(v, CLAYRB_REC_Clay_ErrorData);
+        memcpy(out, pre, sizeof(*out));
+        return;
+    }
     if (!RB_TYPE_P(v, T_HASH)) clayrb_raise_type(v, "Clay_ErrorData");
     long matched0 = 0;
     VALUE f0;
@@ -1925,6 +2090,110 @@ static VALUE clayrb_fn_get_parent_element_id(VALUE self) {
     clayrb_after_call();
     return ULL2NUM((unsigned long long)r);
 }
+
+static void clayrb_from_ruby_any_Clay_Dimensions(VALUE v, void *out) { clayrb_from_ruby_Clay_Dimensions(v, (Clay_Dimensions *)out); }
+static VALUE clayrb_to_ruby_any_Clay_Dimensions(const void *in) { return clayrb_to_ruby_Clay_Dimensions((const Clay_Dimensions *)in); }
+static void clayrb_from_ruby_any_Clay_Vector2(VALUE v, void *out) { clayrb_from_ruby_Clay_Vector2(v, (Clay_Vector2 *)out); }
+static VALUE clayrb_to_ruby_any_Clay_Vector2(const void *in) { return clayrb_to_ruby_Clay_Vector2((const Clay_Vector2 *)in); }
+static void clayrb_from_ruby_any_Clay_Color(VALUE v, void *out) { clayrb_from_ruby_Clay_Color(v, (Clay_Color *)out); }
+static VALUE clayrb_to_ruby_any_Clay_Color(const void *in) { return clayrb_to_ruby_Clay_Color((const Clay_Color *)in); }
+static void clayrb_from_ruby_any_Clay_BoundingBox(VALUE v, void *out) { clayrb_from_ruby_Clay_BoundingBox(v, (Clay_BoundingBox *)out); }
+static VALUE clayrb_to_ruby_any_Clay_BoundingBox(const void *in) { return clayrb_to_ruby_Clay_BoundingBox((const Clay_BoundingBox *)in); }
+static void clayrb_from_ruby_any_Clay_ElementId(VALUE v, void *out) { clayrb_from_ruby_Clay_ElementId(v, (Clay_ElementId *)out); }
+static VALUE clayrb_to_ruby_any_Clay_ElementId(const void *in) { return clayrb_to_ruby_Clay_ElementId((const Clay_ElementId *)in); }
+static void clayrb_from_ruby_any_Clay_CornerRadius(VALUE v, void *out) { clayrb_from_ruby_Clay_CornerRadius(v, (Clay_CornerRadius *)out); }
+static VALUE clayrb_to_ruby_any_Clay_CornerRadius(const void *in) { return clayrb_to_ruby_Clay_CornerRadius((const Clay_CornerRadius *)in); }
+static void clayrb_from_ruby_any_Clay_ChildAlignment(VALUE v, void *out) { clayrb_from_ruby_Clay_ChildAlignment(v, (Clay_ChildAlignment *)out); }
+static VALUE clayrb_to_ruby_any_Clay_ChildAlignment(const void *in) { return clayrb_to_ruby_Clay_ChildAlignment((const Clay_ChildAlignment *)in); }
+static void clayrb_from_ruby_any_Clay_SizingMinMax(VALUE v, void *out) { clayrb_from_ruby_Clay_SizingMinMax(v, (Clay_SizingMinMax *)out); }
+static VALUE clayrb_to_ruby_any_Clay_SizingMinMax(const void *in) { return clayrb_to_ruby_Clay_SizingMinMax((const Clay_SizingMinMax *)in); }
+static void clayrb_from_ruby_any_Clay_SizingAxis(VALUE v, void *out) { clayrb_from_ruby_Clay_SizingAxis(v, (Clay_SizingAxis *)out); }
+static VALUE clayrb_to_ruby_any_Clay_SizingAxis(const void *in) { return clayrb_to_ruby_Clay_SizingAxis((const Clay_SizingAxis *)in); }
+static void clayrb_from_ruby_any_Clay_Sizing(VALUE v, void *out) { clayrb_from_ruby_Clay_Sizing(v, (Clay_Sizing *)out); }
+static VALUE clayrb_to_ruby_any_Clay_Sizing(const void *in) { return clayrb_to_ruby_Clay_Sizing((const Clay_Sizing *)in); }
+static void clayrb_from_ruby_any_Clay_Padding(VALUE v, void *out) { clayrb_from_ruby_Clay_Padding(v, (Clay_Padding *)out); }
+static VALUE clayrb_to_ruby_any_Clay_Padding(const void *in) { return clayrb_to_ruby_Clay_Padding((const Clay_Padding *)in); }
+static void clayrb_from_ruby_any_Clay_LayoutConfig(VALUE v, void *out) { clayrb_from_ruby_Clay_LayoutConfig(v, (Clay_LayoutConfig *)out); }
+static VALUE clayrb_to_ruby_any_Clay_LayoutConfig(const void *in) { return clayrb_to_ruby_Clay_LayoutConfig((const Clay_LayoutConfig *)in); }
+static void clayrb_from_ruby_any_Clay_TextElementConfig(VALUE v, void *out) { clayrb_from_ruby_Clay_TextElementConfig(v, (Clay_TextElementConfig *)out); }
+static VALUE clayrb_to_ruby_any_Clay_TextElementConfig(const void *in) { return clayrb_to_ruby_Clay_TextElementConfig((const Clay_TextElementConfig *)in); }
+static void clayrb_from_ruby_any_Clay_AspectRatioElementConfig(VALUE v, void *out) { clayrb_from_ruby_Clay_AspectRatioElementConfig(v, (Clay_AspectRatioElementConfig *)out); }
+static VALUE clayrb_to_ruby_any_Clay_AspectRatioElementConfig(const void *in) { return clayrb_to_ruby_Clay_AspectRatioElementConfig((const Clay_AspectRatioElementConfig *)in); }
+static void clayrb_from_ruby_any_Clay_ImageElementConfig(VALUE v, void *out) { clayrb_from_ruby_Clay_ImageElementConfig(v, (Clay_ImageElementConfig *)out); }
+static VALUE clayrb_to_ruby_any_Clay_ImageElementConfig(const void *in) { return clayrb_to_ruby_Clay_ImageElementConfig((const Clay_ImageElementConfig *)in); }
+static void clayrb_from_ruby_any_Clay_FloatingAttachPoints(VALUE v, void *out) { clayrb_from_ruby_Clay_FloatingAttachPoints(v, (Clay_FloatingAttachPoints *)out); }
+static VALUE clayrb_to_ruby_any_Clay_FloatingAttachPoints(const void *in) { return clayrb_to_ruby_Clay_FloatingAttachPoints((const Clay_FloatingAttachPoints *)in); }
+static void clayrb_from_ruby_any_Clay_FloatingElementConfig(VALUE v, void *out) { clayrb_from_ruby_Clay_FloatingElementConfig(v, (Clay_FloatingElementConfig *)out); }
+static VALUE clayrb_to_ruby_any_Clay_FloatingElementConfig(const void *in) { return clayrb_to_ruby_Clay_FloatingElementConfig((const Clay_FloatingElementConfig *)in); }
+static void clayrb_from_ruby_any_Clay_CustomElementConfig(VALUE v, void *out) { clayrb_from_ruby_Clay_CustomElementConfig(v, (Clay_CustomElementConfig *)out); }
+static VALUE clayrb_to_ruby_any_Clay_CustomElementConfig(const void *in) { return clayrb_to_ruby_Clay_CustomElementConfig((const Clay_CustomElementConfig *)in); }
+static void clayrb_from_ruby_any_Clay_ClipElementConfig(VALUE v, void *out) { clayrb_from_ruby_Clay_ClipElementConfig(v, (Clay_ClipElementConfig *)out); }
+static VALUE clayrb_to_ruby_any_Clay_ClipElementConfig(const void *in) { return clayrb_to_ruby_Clay_ClipElementConfig((const Clay_ClipElementConfig *)in); }
+static void clayrb_from_ruby_any_Clay_BorderWidth(VALUE v, void *out) { clayrb_from_ruby_Clay_BorderWidth(v, (Clay_BorderWidth *)out); }
+static VALUE clayrb_to_ruby_any_Clay_BorderWidth(const void *in) { return clayrb_to_ruby_Clay_BorderWidth((const Clay_BorderWidth *)in); }
+static void clayrb_from_ruby_any_Clay_BorderElementConfig(VALUE v, void *out) { clayrb_from_ruby_Clay_BorderElementConfig(v, (Clay_BorderElementConfig *)out); }
+static VALUE clayrb_to_ruby_any_Clay_BorderElementConfig(const void *in) { return clayrb_to_ruby_Clay_BorderElementConfig((const Clay_BorderElementConfig *)in); }
+static void clayrb_from_ruby_any_Clay_TextRenderData(VALUE v, void *out) { clayrb_from_ruby_Clay_TextRenderData(v, (Clay_TextRenderData *)out); }
+static VALUE clayrb_to_ruby_any_Clay_TextRenderData(const void *in) { return clayrb_to_ruby_Clay_TextRenderData((const Clay_TextRenderData *)in); }
+static void clayrb_from_ruby_any_Clay_RectangleRenderData(VALUE v, void *out) { clayrb_from_ruby_Clay_RectangleRenderData(v, (Clay_RectangleRenderData *)out); }
+static VALUE clayrb_to_ruby_any_Clay_RectangleRenderData(const void *in) { return clayrb_to_ruby_Clay_RectangleRenderData((const Clay_RectangleRenderData *)in); }
+static void clayrb_from_ruby_any_Clay_ImageRenderData(VALUE v, void *out) { clayrb_from_ruby_Clay_ImageRenderData(v, (Clay_ImageRenderData *)out); }
+static VALUE clayrb_to_ruby_any_Clay_ImageRenderData(const void *in) { return clayrb_to_ruby_Clay_ImageRenderData((const Clay_ImageRenderData *)in); }
+static void clayrb_from_ruby_any_Clay_CustomRenderData(VALUE v, void *out) { clayrb_from_ruby_Clay_CustomRenderData(v, (Clay_CustomRenderData *)out); }
+static VALUE clayrb_to_ruby_any_Clay_CustomRenderData(const void *in) { return clayrb_to_ruby_Clay_CustomRenderData((const Clay_CustomRenderData *)in); }
+static void clayrb_from_ruby_any_Clay_ClipRenderData(VALUE v, void *out) { clayrb_from_ruby_Clay_ClipRenderData(v, (Clay_ClipRenderData *)out); }
+static VALUE clayrb_to_ruby_any_Clay_ClipRenderData(const void *in) { return clayrb_to_ruby_Clay_ClipRenderData((const Clay_ClipRenderData *)in); }
+static void clayrb_from_ruby_any_Clay_BorderRenderData(VALUE v, void *out) { clayrb_from_ruby_Clay_BorderRenderData(v, (Clay_BorderRenderData *)out); }
+static VALUE clayrb_to_ruby_any_Clay_BorderRenderData(const void *in) { return clayrb_to_ruby_Clay_BorderRenderData((const Clay_BorderRenderData *)in); }
+static void clayrb_from_ruby_any_Clay_ScrollContainerData(VALUE v, void *out) { clayrb_from_ruby_Clay_ScrollContainerData(v, (Clay_ScrollContainerData *)out); }
+static VALUE clayrb_to_ruby_any_Clay_ScrollContainerData(const void *in) { return clayrb_to_ruby_Clay_ScrollContainerData((const Clay_ScrollContainerData *)in); }
+static void clayrb_from_ruby_any_Clay_ElementData(VALUE v, void *out) { clayrb_from_ruby_Clay_ElementData(v, (Clay_ElementData *)out); }
+static VALUE clayrb_to_ruby_any_Clay_ElementData(const void *in) { return clayrb_to_ruby_Clay_ElementData((const Clay_ElementData *)in); }
+static void clayrb_from_ruby_any_Clay_RenderCommand(VALUE v, void *out) { clayrb_from_ruby_Clay_RenderCommand(v, (Clay_RenderCommand *)out); }
+static VALUE clayrb_to_ruby_any_Clay_RenderCommand(const void *in) { return clayrb_to_ruby_Clay_RenderCommand((const Clay_RenderCommand *)in); }
+static void clayrb_from_ruby_any_Clay_PointerData(VALUE v, void *out) { clayrb_from_ruby_Clay_PointerData(v, (Clay_PointerData *)out); }
+static VALUE clayrb_to_ruby_any_Clay_PointerData(const void *in) { return clayrb_to_ruby_Clay_PointerData((const Clay_PointerData *)in); }
+static void clayrb_from_ruby_any_Clay_ElementDeclaration(VALUE v, void *out) { clayrb_from_ruby_Clay_ElementDeclaration(v, (Clay_ElementDeclaration *)out); }
+static VALUE clayrb_to_ruby_any_Clay_ElementDeclaration(const void *in) { return clayrb_to_ruby_Clay_ElementDeclaration((const Clay_ElementDeclaration *)in); }
+static void clayrb_from_ruby_any_Clay_ErrorData(VALUE v, void *out) { clayrb_from_ruby_Clay_ErrorData(v, (Clay_ErrorData *)out); }
+static VALUE clayrb_to_ruby_any_Clay_ErrorData(const void *in) { return clayrb_to_ruby_Clay_ErrorData((const Clay_ErrorData *)in); }
+
+const clayrb_record_info clayrb_records[] = {
+    { "Dimensions", sizeof(Clay_Dimensions), clayrb_from_ruby_any_Clay_Dimensions, clayrb_to_ruby_any_Clay_Dimensions, 0 },
+    { "Vector2", sizeof(Clay_Vector2), clayrb_from_ruby_any_Clay_Vector2, clayrb_to_ruby_any_Clay_Vector2, 0 },
+    { "Color", sizeof(Clay_Color), clayrb_from_ruby_any_Clay_Color, clayrb_to_ruby_any_Clay_Color, 0 },
+    { "BoundingBox", sizeof(Clay_BoundingBox), clayrb_from_ruby_any_Clay_BoundingBox, clayrb_to_ruby_any_Clay_BoundingBox, 0 },
+    { "ElementId", sizeof(Clay_ElementId), clayrb_from_ruby_any_Clay_ElementId, clayrb_to_ruby_any_Clay_ElementId, 1 },
+    { "CornerRadius", sizeof(Clay_CornerRadius), clayrb_from_ruby_any_Clay_CornerRadius, clayrb_to_ruby_any_Clay_CornerRadius, 0 },
+    { "ChildAlignment", sizeof(Clay_ChildAlignment), clayrb_from_ruby_any_Clay_ChildAlignment, clayrb_to_ruby_any_Clay_ChildAlignment, 0 },
+    { "SizingMinMax", sizeof(Clay_SizingMinMax), clayrb_from_ruby_any_Clay_SizingMinMax, clayrb_to_ruby_any_Clay_SizingMinMax, 0 },
+    { "SizingAxis", sizeof(Clay_SizingAxis), clayrb_from_ruby_any_Clay_SizingAxis, clayrb_to_ruby_any_Clay_SizingAxis, 0 },
+    { "Sizing", sizeof(Clay_Sizing), clayrb_from_ruby_any_Clay_Sizing, clayrb_to_ruby_any_Clay_Sizing, 0 },
+    { "Padding", sizeof(Clay_Padding), clayrb_from_ruby_any_Clay_Padding, clayrb_to_ruby_any_Clay_Padding, 0 },
+    { "LayoutConfig", sizeof(Clay_LayoutConfig), clayrb_from_ruby_any_Clay_LayoutConfig, clayrb_to_ruby_any_Clay_LayoutConfig, 0 },
+    { "TextElementConfig", sizeof(Clay_TextElementConfig), clayrb_from_ruby_any_Clay_TextElementConfig, clayrb_to_ruby_any_Clay_TextElementConfig, 1 },
+    { "AspectRatioElementConfig", sizeof(Clay_AspectRatioElementConfig), clayrb_from_ruby_any_Clay_AspectRatioElementConfig, clayrb_to_ruby_any_Clay_AspectRatioElementConfig, 0 },
+    { "ImageElementConfig", sizeof(Clay_ImageElementConfig), clayrb_from_ruby_any_Clay_ImageElementConfig, clayrb_to_ruby_any_Clay_ImageElementConfig, 1 },
+    { "FloatingAttachPoints", sizeof(Clay_FloatingAttachPoints), clayrb_from_ruby_any_Clay_FloatingAttachPoints, clayrb_to_ruby_any_Clay_FloatingAttachPoints, 0 },
+    { "FloatingElementConfig", sizeof(Clay_FloatingElementConfig), clayrb_from_ruby_any_Clay_FloatingElementConfig, clayrb_to_ruby_any_Clay_FloatingElementConfig, 0 },
+    { "CustomElementConfig", sizeof(Clay_CustomElementConfig), clayrb_from_ruby_any_Clay_CustomElementConfig, clayrb_to_ruby_any_Clay_CustomElementConfig, 1 },
+    { "ClipElementConfig", sizeof(Clay_ClipElementConfig), clayrb_from_ruby_any_Clay_ClipElementConfig, clayrb_to_ruby_any_Clay_ClipElementConfig, 0 },
+    { "BorderWidth", sizeof(Clay_BorderWidth), clayrb_from_ruby_any_Clay_BorderWidth, clayrb_to_ruby_any_Clay_BorderWidth, 0 },
+    { "BorderElementConfig", sizeof(Clay_BorderElementConfig), clayrb_from_ruby_any_Clay_BorderElementConfig, clayrb_to_ruby_any_Clay_BorderElementConfig, 0 },
+    { "TextRenderData", sizeof(Clay_TextRenderData), clayrb_from_ruby_any_Clay_TextRenderData, clayrb_to_ruby_any_Clay_TextRenderData, 0 },
+    { "RectangleRenderData", sizeof(Clay_RectangleRenderData), clayrb_from_ruby_any_Clay_RectangleRenderData, clayrb_to_ruby_any_Clay_RectangleRenderData, 0 },
+    { "ImageRenderData", sizeof(Clay_ImageRenderData), clayrb_from_ruby_any_Clay_ImageRenderData, clayrb_to_ruby_any_Clay_ImageRenderData, 1 },
+    { "CustomRenderData", sizeof(Clay_CustomRenderData), clayrb_from_ruby_any_Clay_CustomRenderData, clayrb_to_ruby_any_Clay_CustomRenderData, 1 },
+    { "ClipRenderData", sizeof(Clay_ClipRenderData), clayrb_from_ruby_any_Clay_ClipRenderData, clayrb_to_ruby_any_Clay_ClipRenderData, 0 },
+    { "BorderRenderData", sizeof(Clay_BorderRenderData), clayrb_from_ruby_any_Clay_BorderRenderData, clayrb_to_ruby_any_Clay_BorderRenderData, 0 },
+    { "ScrollContainerData", sizeof(Clay_ScrollContainerData), clayrb_from_ruby_any_Clay_ScrollContainerData, clayrb_to_ruby_any_Clay_ScrollContainerData, 0 },
+    { "ElementData", sizeof(Clay_ElementData), clayrb_from_ruby_any_Clay_ElementData, clayrb_to_ruby_any_Clay_ElementData, 0 },
+    { "RenderCommand", sizeof(Clay_RenderCommand), clayrb_from_ruby_any_Clay_RenderCommand, clayrb_to_ruby_any_Clay_RenderCommand, 1 },
+    { "PointerData", sizeof(Clay_PointerData), clayrb_from_ruby_any_Clay_PointerData, clayrb_to_ruby_any_Clay_PointerData, 0 },
+    { "ElementDeclaration", sizeof(Clay_ElementDeclaration), clayrb_from_ruby_any_Clay_ElementDeclaration, clayrb_to_ruby_any_Clay_ElementDeclaration, 1 },
+    { "ErrorData", sizeof(Clay_ErrorData), clayrb_from_ruby_any_Clay_ErrorData, clayrb_to_ruby_any_Clay_ErrorData, 1 },
+};
+const int clayrb_record_count = 33;
 
 void clayrb_generated_init(VALUE mCore, VALUE mRaw) {
     clayrb_sym_a = ID2SYM(rb_intern("a"));

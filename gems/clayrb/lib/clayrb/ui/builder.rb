@@ -42,13 +42,15 @@ module Clayrb
       id, style = nil, id if style.nil? && id.is_a?(Style)
       Raw.open_element
       begin
-        decl = declaration_for(style, opts)
+        overrides = opts.empty? ? nil : Declaration.element(opts)
         if scroll
-          clip = Declaration.clip(scroll)
-          decl = Declaration.deep_merge(decl, clip: clip.merge(child_offset: Raw.get_scroll_offset))
+          clip = Declaration.clip(scroll).merge(child_offset: Raw.get_scroll_offset)
+          overrides = overrides ? Declaration.deep_merge(overrides, clip: clip) : { clip: clip }
         end
-        decl = decl.merge(id: element_id(id)) if id
-        Raw.configure_open_element(decl)
+        if id
+          overrides = overrides ? overrides.merge(id: element_id(id)) : { id: element_id(id) }
+        end
+        configure(style, overrides)
         run(block) if block
       ensure
         Raw.close_element
@@ -59,13 +61,12 @@ module Clayrb
 
     # Declares a text element. `style` may be a TextStyle.
     def text(string, style = nil, **opts)
-      config = if style
-                 base = style.to_declaration
-                 opts.empty? ? base : base.merge(Declaration.text(opts))
-               else
-                 Declaration.text(opts)
-               end
-      Raw.open_text_element(string.to_s, config)
+      overrides = opts.empty? ? nil : Declaration.text(opts)
+      if style
+        Raw.open_text_element(string.to_s, style.to_core, overrides)
+      else
+        Raw.open_text_element(string.to_s, overrides)
+      end
       nil
     end
 
@@ -90,14 +91,23 @@ module Clayrb
 
     private
 
-    def declaration_for(style, opts)
-      if style
-        base = style.is_a?(Style) ? style.to_declaration : Declaration.element(style)
-        opts.empty? ? base : Declaration.deep_merge(base, Declaration.element(opts))
+    # Style (precompiled C struct) as the base, DSL overrides applied on top
+    # field by field in C - no per-frame Ruby hash merging.
+    def configure(style, overrides)
+      base = case style
+             when nil then nil
+             when Style then style.to_core
+             when Hash then Declaration.element(style)
+             else raise ArgumentError, "expected a Clayrb::Style or Hash, got #{style.class}"
+             end
+      if base && overrides
+        Raw.configure_open_element_with(base, overrides)
       else
-        Declaration.element(opts)
+        Raw.configure_open_element(base || overrides || EMPTY)
       end
     end
+
+    EMPTY = {}.freeze
 
     def run(block)
       @instance_mode ? instance_exec(self, &block) : block.call(self)
