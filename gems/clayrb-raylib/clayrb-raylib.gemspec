@@ -6,7 +6,7 @@ Gem::Specification.new do |spec|
   spec.name = "clayrb-raylib"
   spec.version = Clayrb::Raylib::VERSION
   spec.summary = "raylib renderer for clay layouts"
-  spec.license = "MIT"
+  spec.license = "Zlib"
   spec.authors = ["clayrb contributors"]
   spec.required_ruby_version = ">= 3.2"
 

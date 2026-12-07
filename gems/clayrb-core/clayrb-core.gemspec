@@ -8,7 +8,7 @@ Gem::Specification.new do |spec|
   spec.summary = "Low-level Ruby bindings for the clay UI layout library"
   spec.description = "Generated C-extension bindings for clay.h (https://github.com/nicbarker/clay). " \
                      "Renderer-agnostic: produces layout render commands."
-  spec.license = "MIT"
+  spec.license = "Zlib"
   spec.authors = ["clayrb contributors"]
   spec.required_ruby_version = ">= 3.2"
 

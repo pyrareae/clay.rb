@@ -123,7 +123,7 @@ still running, and one layout driving both renderers. It sits at the root
 because no published gem depends on both the DSL and a renderer, so no gem
 needs a sibling as a test-only dependency.
 
-## Licensing
+## License
 
-clay is zlib-licensed (header in `vendor/clay.h`). The gemspecs currently say
-MIT as a placeholder; change them to your choice.
+zlib, matching clay. See [LICENSE](LICENSE); each gem ships its own copy.
+The vendored `clay.h` keeps its own zlib notice (copyright Nic Barker).

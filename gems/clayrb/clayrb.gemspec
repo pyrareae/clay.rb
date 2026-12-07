@@ -6,7 +6,7 @@ Gem::Specification.new do |spec|
   spec.name = "clayrb"
   spec.version = Clayrb::UI::VERSION
   spec.summary = "Idiomatic block DSL for building clay layouts in Ruby"
-  spec.license = "MIT"
+  spec.license = "Zlib"
   spec.authors = ["clayrb contributors"]
   spec.required_ruby_version = ">= 3.2"
 
