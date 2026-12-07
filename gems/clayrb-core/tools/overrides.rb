@@ -101,6 +101,107 @@ module ClayrbGen
       }
     }.freeze
 
+    # ---------------------------------------------------------- docs
+    # clay.h documents almost everything; these fill the gaps (clay's internal
+    # macro-support functions, and the functions bound by hand in
+    # clayrb_core.c). Used by tools/yard_emitter.rb.
+
+    TYPE_DOCS = {
+      "Clay_ElementDeclaration" => "Everything about one element: id, layout, colors, and the optional " \
+                                   "image/floating/clip/border/custom behaviours. This is what " \
+                                   "{Raw.configure_open_element} takes (the C `CLAY({...})` macro's argument)."
+    }.freeze
+
+    # Extra docs for generated functions (appended to clay's, if any).
+    FUNCTION_DOCS = {
+      "Clay__OpenElement" => "Opens a new element as a child of the currently open one. Must be followed by " \
+                             "exactly one {configure_open_element} (or {configure_open_element_with}), then its " \
+                             "children, then {close_element}. The C `CLAY()` macro does this sequence.",
+      "Clay__ConfigureOpenElement" => "Configures the element just opened with {open_element}. Call exactly once " \
+                                      "per element. If you skip it, clayrb configures the element with an empty " \
+                                      "declaration before anything else happens to it.",
+      "Clay__CloseElement" => "Closes the most recently opened element. Raises {LayoutStateError} without a " \
+                              "matching {open_element}.",
+      "Clay__HashString" => "Hashes a string into an element id, like the C `CLAY_ID`/`CLAY_IDI` macros: " \
+                            "`hash_string(\"row\", i, 0)` == `CLAY_IDI(\"row\", i)`. Pass the returned Hash " \
+                            "(or a {Structs::ElementId} built from it) as `id:` in a declaration. Use " \
+                            "{get_parent_element_id} as `seed` for `CLAY_ID_LOCAL`-style ids.",
+      "Clay__GetParentElementId" => "The id (Integer) of the element currently open; use as the `seed` of " \
+                                    "{hash_string} for ids local to the parent."
+    }.freeze
+
+    # Docs for the hand-bound Raw functions (clayrb_core.c), keyed by Ruby name.
+    # params: { name:, types:, desc:, signature: (as shown in the method header) }
+    MANUAL_FUNCTION_DOCS = {
+      "begin_layout" => {
+        c: "Clay_BeginLayout", params: [], returns: ["void", nil],
+        doc: "Starts a frame on the current {Context}. Resets the per-frame string arena and object " \
+             "registry, so {RenderCommands} from the previous frame become stale.",
+        raises: ["LayoutStateError if a layout is already in progress"]
+      },
+      "end_layout" => {
+        c: "Clay_EndLayout", params: [], returns: ["RenderCommands", "valid until the next begin_layout on this context"],
+        doc: "Finishes the frame, computes the layout and returns its render commands. Elements still " \
+             "open are closed first (and reported). Exceptions raised by callbacks during the frame " \
+             "(text measurement, hover) are re-raised here.",
+        raises: ["LayoutStateError if elements were left open (they are closed automatically first)",
+                 "LayoutError if clay reported errors and `context.raise_errors?` (the default); " \
+                 "the exception carries `errors` and the frame's `render_commands`"]
+      },
+      "open_text_element" => {
+        c: "Clay__OpenTextElement",
+        params: [
+          { name: "text", types: "String, Symbol", desc: "copied; clay may wrap it over several lines" },
+          { name: "config", signature: "config = nil", types: "Hash, Structs::TextElementConfig, nil",
+            desc: "see {Structs::TextElementConfig}" },
+          { name: "overrides", signature: "overrides = nil", types: "Hash, nil",
+            desc: "applied on top of `config`, field by field" }
+        ],
+        returns: ["void", nil],
+        doc: "Adds a text element as a child of the open element (the C `CLAY_TEXT` macro). Text is " \
+             "measured with the context's `measure_text` callable.\n\nOnly valid between {begin_layout} " \
+             "and {end_layout}."
+      },
+      "configure_open_element_with" => {
+        params: [
+          { name: "base", types: "Hash, Structs::ElementDeclaration, nil", desc: "usually a precompiled declaration" },
+          { name: "overrides", types: "Hash, nil", desc: "fields to change; nested structs are merged field by field" }
+        ],
+        returns: ["void", nil],
+        doc: "Like {configure_open_element}, but applies `overrides` on top of `base` in C, without " \
+             "merging Ruby Hashes. This is how `Clayrb::Style`s take per-use overrides.\n\nOnly valid " \
+             "between {begin_layout} and {end_layout}.",
+        raises: ["LayoutStateError unless called once, right after open_element"]
+      },
+      "on_hover" => {
+        c: "Clay_OnHover",
+        params: [
+          { name: "callable", signature: "callable = nil, &block", types: "#call, nil",
+            desc: "called as `callable.call(element_id_hash, pointer_data_hash)`; or pass a block" }
+        ],
+        returns: ["void", nil],
+        doc: "Registers a hover callback for the element currently being declared (call it after " \
+             "configuring the element). clay invokes it during the next {set_pointer_state} while the " \
+             "pointer is over the element; an exception it raises is re-raised from that call."
+      },
+      "get_pointer_over_ids" => {
+        c: "Clay_GetPointerOverIds", params: [],
+        returns: ["Array<Hash>", "element ids shaped like {Structs::ElementId}, innermost last"],
+        doc: "Every element under the pointer, as of the last {set_pointer_state}."
+      }
+    }.freeze
+
+    # clay functions that have no Raw binding, and what to point readers at.
+    FUNCTION_EQUIVALENTS = {
+      "Clay_Initialize" => "{Context#initialize Context.new}",
+      "Clay_SetMeasureTextFunction" => "{Context#measure_text}",
+      "Clay_SetMaxElementCount" => "`Context.new(max_element_count:)`",
+      "Clay_SetMaxMeasureTextCacheWordCount" => "`Context.new(max_measure_text_cache_word_count:)`",
+      "Clay_CreateArenaWithCapacityAndMemory" => "{Context#initialize Context.new}",
+      "Clay_SetCurrentContext" => "{Context#make_current}",
+      "Clay_GetCurrentContext" => "{Context.current}"
+    }.freeze
+
     # Ruby-facing name for a C function.
     def ruby_function_name(c_name)
       snake(c_name.sub(/\AClay_+/, ""))

@@ -49,7 +49,7 @@ module Clayrb
     end
 
     class LayoutError
-      # [Array<Hash>] every error clay reported this frame ({type:, message:})
+      # [Array<Hash>] every error clay reported this frame (Hashes with :type and :message)
       attr_reader :errors
       # [RenderCommands] the (possibly imperfect) frame that was still produced
       attr_reader :render_commands

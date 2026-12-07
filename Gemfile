@@ -17,4 +17,6 @@ group :development do
   gem "rake", "~> 13.0"
   gem "rake-compiler", "~> 1.2"
   gem "stackprof", "~> 0.2", require: false
+  gem "yard", "~> 0.9", require: false
+  gem "kramdown", "~> 2.4", require: false
 end

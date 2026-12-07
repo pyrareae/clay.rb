@@ -99,7 +99,7 @@ typedef struct {
     VALUE self;
     VALUE measure_text;      /* callable(text, config_hash) -> [w, h] */
     VALUE frame_objects;     /* Array: Ruby objects referenced through void* */
-    VALUE errors;            /* Array of {type:, message:} since begin_layout */
+    VALUE errors;            /* Array of Hashes (:type, :message) since begin_layout */
     VALUE pending_exception; /* raised by a callback, re-raised later */
     clayrb_scratch scratch;
     unsigned long generation; /* bumped by begin_layout */

@@ -19,6 +19,11 @@ namespace :generate do
   end
 end
 
+desc "Build API docs into doc/ (YARD; generated docs come from clay.h)"
+task :doc do
+  sh "yard doc"
+end
+
 Rake::TestTask.new(:test) do |t|
   t.libs << "test" << "lib"
   t.test_files = FileList["test/**/*_test.rb"]

@@ -3,6 +3,7 @@
 require "minitest/autorun"
 require_relative "../tools/clay_header_parser"
 require_relative "../tools/c_emitter"
+require_relative "../tools/doc_extractor"
 
 # Tests the binding generator on small C snippets (no compiler involved for
 # parsing) and checks the checked-in output is up to date with clay.h.
@@ -58,6 +59,63 @@ class GeneratorTest < Minitest::Test
     assert_equal "z_index", ClayrbGen::Overrides.snake("zIndex")
     assert_equal "get_element_id_with_index", ClayrbGen::Overrides.ruby_function_name("Clay_GetElementIdWithIndex")
     assert_equal "open_element", ClayrbGen::Overrides.ruby_function_name("Clay__OpenElement")
+  end
+
+  def test_doc_extractor_attaches_comments
+    docs = ClayrbGen::DocExtractor.new(<<~C).extract
+      // Section header -------------------
+      // Explains Foo.
+      typedef struct Foo {
+          // Leading doc.
+          float width, height;
+          union {
+              int a; // Trailing a.
+          } size;
+          int plain;
+      } Foo;
+
+      typedef CLAY_PACKED_ENUM {
+          // First value.
+          K_ONE,
+          K_TWO,
+      } Kind;
+
+      // Does a thing.
+      CLAY_DLL_EXPORT void Clay_Thing(int x);
+      #ifdef CLAY_IMPLEMENTATION
+      // Not part of the API docs.
+      CLAY_DLL_EXPORT void Clay_Hidden(void);
+    C
+    assert_equal "Explains Foo.", docs[:types]["Foo"]
+    assert_equal "Leading doc.", docs[:fields]["Foo.width"]
+    assert_equal "Leading doc.", docs[:fields]["Foo.height"]
+    assert_equal "Trailing a.", docs[:fields]["Foo.size.a"]
+    refute docs[:fields].key?("Foo.plain")
+    assert_equal "First value.", docs[:enum_values]["K_ONE"]
+    assert_equal({ "Clay_Thing" => "Does a thing." }, docs[:functions])
+  end
+
+  def test_generated_yard_docs_cover_the_raw_api
+    begin
+      require "yard"
+    rescue LoadError
+      skip "yard not installed"
+    end
+    root = File.expand_path("..", __dir__)
+    YARD::Registry.clear
+    YARD::Logger.instance.level = YARD::Logger::ERROR
+    YARD.parse([File.join(root, "ext/clayrb_core/clayrb_core.c"), File.join(root, "lib/**/*.rb")])
+    raw = YARD::Registry.all(:method).select { |m| m.namespace.path == "Clayrb::Core::Raw" && m.scope == :class }
+    undocumented = raw.select { |m| m.docstring.blank? }.map(&:name)
+    assert_empty undocumented, "Raw functions without docs"
+    assert_operator raw.size, :>=, 28
+
+    decl = YARD::Registry.at("Clayrb::Core::Structs::ElementDeclaration")
+    assert_includes decl.docstring.to_s, "**`background_color`**"
+    assert_includes YARD::Registry.at("Clayrb::Core::Structs::FloatingElementConfig").docstring.to_s, "`:element_with_id`"
+    assert_includes YARD::Registry.at("Clayrb::Core::LayoutDirection::LEFT_TO_RIGHT").docstring.to_s, "(Default)"
+  ensure
+    YARD::Registry.clear if defined?(YARD::Registry)
   end
 
   def test_checked_in_bindings_match_vendored_header

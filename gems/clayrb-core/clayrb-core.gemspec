@@ -12,7 +12,7 @@ Gem::Specification.new do |spec|
   spec.authors = ["clayrb contributors"]
   spec.required_ruby_version = ">= 3.2"
 
-  spec.files = Dir["lib/**/*.rb", "ext/**/*.{c,h,rb}", "data/*.json", "README.md", "LICENSE*"]
+  spec.files = Dir["lib/**/*.rb", "ext/**/*.{c,h,rb}", "data/*.json", ".yardopts", "README.md", "LICENSE*"]
   spec.extensions = ["ext/clayrb_core/extconf.rb"]
   spec.require_paths = ["lib"]
 end

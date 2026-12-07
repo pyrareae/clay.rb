@@ -1,0 +1,5 @@
+--markup markdown
+--markup-provider kramdown
+--output-dir doc
+ext/clayrb_core/clayrb_core.c
+lib/**/*.rb

@@ -31,6 +31,9 @@ namespace :test do
   task integration: :compile
 end
 
+desc "Build API docs for clayrb-core (gems/clayrb-core/doc)"
+task(:doc) { in_gem("clayrb-core", "doc") }
+
 desc "Per-phase frame timings (ROWS=1000)"
 task bench: :compile do
   ruby "bench/frame_bench.rb", ENV.fetch("ROWS", "1000")

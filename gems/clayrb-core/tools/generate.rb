@@ -11,6 +11,8 @@
 require "json"
 require_relative "clay_header_parser"
 require_relative "c_emitter"
+require_relative "doc_extractor"
+require_relative "yard_emitter"
 
 root = File.expand_path("..", __dir__)
 ext_dir = File.join(root, "ext", "clayrb_core")
@@ -21,7 +23,10 @@ version = File.read(header)[%r{^// VERSION: (\S+)}, 1] || "unknown"
 ir = ClayrbGen::HeaderParser.new(ClayrbGen::HeaderParser.preprocess(header)).parse
 emitter = ClayrbGen::CEmitter.new(ir, source_label: "vendor/clay.h (#{version})", clay_version: version)
 files = emitter.generate
-files[File.join("..", "..", "data", "clay_api.json")] = JSON.pretty_generate(ir) + "\n"
+docs = ClayrbGen::DocExtractor.new(File.read(header)).extract
+files[File.join("..", "..", "lib", "clayrb", "core", "generated_api_docs.rb")] =
+  ClayrbGen::YardEmitter.new(ir, docs, emitter, clay_version: version).generate
+files[File.join("..", "..", "data", "clay_api.json")] = JSON.pretty_generate(ir.merge(docs: docs)) + "\n"
 
 stale = []
 files.each do |rel, content|
