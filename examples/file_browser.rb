@@ -23,19 +23,23 @@
 
 require "optparse"
 
+# File names can be any bytes, but OptionParser matches args with regexps,
+# which raise on invalid UTF-8: parse binary copies, then retag the names.
+fs = ->(arg) { arg.dup.force_encoding(Encoding.find("filesystem")) }
+args = ARGV.map(&:b)
 opts = { size: [1280, 800] }
 OptionParser.new do |o|
   o.on("--terminal") { opts[:terminal] = true }
   o.on("--live") { opts[:live] = true }
   o.on("--plain") { opts[:plain] = true }
-  o.on("--select NAME") { |v| opts[:select] = v }
+  o.on("--select NAME") { |v| opts[:select] = fs.(v) }
   o.on("--size WxH") { |v| opts[:size] = v.split("x").map { Integer(_1) } }
   o.on("--frames N", Integer) { |v| opts[:frames] = v }
-  o.on("--screenshot PATH") { |v| opts[:screenshot] = File.expand_path(v) }
+  o.on("--screenshot PATH") { |v| opts[:screenshot] = File.expand_path(fs.(v)) }
   o.on("--keys LIST") { |v| opts[:keys] = v.split(",").map(&:to_sym) }
   o.on("--bench") { opts[:bench] = true }
-end.parse!
-path = File.expand_path(ARGV.first || Dir.pwd)
+end.parse!(args)
+path = File.expand_path(args.first ? fs.(args.first) : Dir.pwd)
 
 if opts[:terminal]
   require_relative "file_browser/terminal_main"

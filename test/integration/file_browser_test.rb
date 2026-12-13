@@ -35,6 +35,20 @@ module FileBrowserFixture
 
   def root? = Process.uid.zero?
 
+  # Names that aren't valid UTF-8 or carry terminal escapes. Returns the dir.
+  BAD_FILE = "caf\xE9.txt".dup.force_encoding(Encoding::UTF_8)
+  BAD_DIR = "d\xFFir".dup.force_encoding(Encoding::UTF_8)
+  ESC_FILE = "Zed\e]0;x\a.txt"
+
+  def make_weird_names(dir)
+    File.write(File.join(dir, BAD_FILE), "latin-1\n")
+    File.write(File.join(dir, ESC_FILE), "escape\n")
+    File.write(File.join(dir, "apple.txt"), "a\n")
+    Dir.mkdir(File.join(dir, BAD_DIR))
+    File.write(File.join(dir, BAD_DIR, "inside.txt"), "in\n")
+    dir
+  end
+
   # Undo chmod 000 (tests lock things) so the tmpdir can be removed.
   def remove_fixture(dir)
     Dir.glob("**/*", File::FNM_DOTMATCH, base: dir).each do |rel|
@@ -226,6 +240,35 @@ class FileBrowserModelTest < Minitest::Test
     assert_equal "notes.txt", b.selected_entry.name
     b.sort_by!(:size)
     assert_equal "notes.txt", b.selected_entry.name
+  end
+
+  def test_names_that_are_not_valid_utf8_sort_and_match
+    weird = make_weird_names(File.join(@dir, "weird").tap { |d| Dir.mkdir(d) })
+    l = FileBrowser::Listing.new(weird)
+    assert_nil l.error
+    assert_equal [BAD_DIR, "apple.txt", BAD_FILE, ESC_FILE], names(l)
+    assert_equal ["d?ir/", "caf?.txt", "Zed?]0;x?.txt"].sort,
+                 [l[0].display_name + "/", l[2].display_name, l[3].display_name].sort
+    assert_equal :text, l[2].category
+    assert_equal 2, l.index_of(BAD_FILE)
+    l.sort_by!(:size)
+    assert_equal 4, l.size
+
+    b = FileBrowser::Browser.new(weird)
+    assert b.find_prefix("caf")
+    assert_equal BAD_FILE, b.selected_entry.name
+    assert b.find_prefix("ZED")
+    assert_equal ESC_FILE, b.selected_entry.name
+    assert b.find_prefix("d")
+    assert_equal BAD_DIR, b.selected_entry.name
+    b.open_selected
+    assert_equal ["d?ir", File.join(weird, BAD_DIR)], b.breadcrumbs.last
+    assert_equal ["inside.txt"], names(b.listing)
+    b.parent
+    assert_equal BAD_DIR, b.selected_entry.name
+
+    missing = FileBrowser::Listing.new(File.join(weird, "gone\xE9".dup.force_encoding(Encoding::UTF_8)))
+    assert_equal "No such file or directory", missing.error
   end
 
   def test_image_dimensions
@@ -472,6 +515,24 @@ class FileBrowserLayoutTest < Minitest::Test
     assert_operator @app.browser.scroll_y, :>, 20
   end
 
+  def test_names_that_are_not_valid_utf8_render_scrubbed
+    weird = make_weird_names(File.join(@dir, "weird").tap { |d| Dir.mkdir(d) })
+    @app.go(weird)
+    out = screen
+    assert_includes out, "caf?.txt"
+    assert_includes out, "Zed?]0;x?.txt"
+    assert_includes out, "d?ir"
+    refute_includes out, "\e"
+    @app.type_char("z")
+    ansi = @renderer.to_ansi(frame)
+    refute_includes ansi, "\e]"
+    refute_includes ansi, "\a"
+    assert_includes @renderer.to_plain(frame), "Zed?]0;x?.txt"
+    @app.select_name(BAD_DIR)
+    @app.open_selected
+    assert_includes screen, "inside.txt"
+  end
+
   def test_unreadable_directory_shows_error_and_can_go_back
     skip "root can read anything" if root?
     locked = File.join(@dir, "locked")
@@ -539,6 +600,15 @@ class FileBrowserLayoutTest < Minitest::Test
     assert status.success?, err
     assert_includes out, "notes.txt"
     assert_includes out, "indented"
+  end
+
+  def test_example_script_accepts_non_utf8_dir_and_select
+    weird = make_weird_names(File.join(@dir, "weird").tap { |d| Dir.mkdir(d) })
+    out, err, status = Open3.capture3({ "COLUMNS" => "100", "LINES" => "25" }, RbConfig.ruby,
+                                      File.expand_path("../../examples/file_browser.rb", __dir__),
+                                      "--terminal", "--plain", "--select", BAD_FILE, File.join(weird, BAD_DIR, ".."))
+    assert status.success?, err
+    assert_includes out, "Name      caf?.txt"
   end
 
   def test_raylib_window_smoke

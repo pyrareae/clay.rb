@@ -27,7 +27,7 @@ module FileBrowser
     # "Permission denied @ dir_initialize - /some/long/path" -> "Permission denied".
     # The path part is one unbreakable word, which clay can't wrap: it would
     # force the panel wider than the window.
-    def error(e) = e.message.sub(/ @ .*\z/m, "")
+    def error(e) = scrub(e.message).sub(/ @ .*\z/m, "")
 
     def time(t) = t ? t.strftime("%Y-%m-%d %H:%M") : "-"
 
@@ -53,11 +53,18 @@ module FileBrowser
       out
     end
 
+    # Valid UTF-8 copy of a name/path from the filesystem (which can hold any
+    # bytes), so String methods like #downcase and regexps don't raise.
+    # Only for display and matching - keep the raw string for file access.
+    def scrub(str, replacement = "?")
+      s = str.dup.force_encoding(Encoding::UTF_8)
+      s.valid_encoding? ? s : s.scrub(replacement)
+    end
+
     # Makes arbitrary file names / contents safe to draw: valid UTF-8, no
     # control characters, tabs expanded.
     def printable(str, tab: 4)
-      s = str.dup.force_encoding(Encoding::UTF_8)
-      s = s.scrub("?") unless s.valid_encoding?
+      s = scrub(str)
       s = s.gsub("\t", " " * tab) if s.include?("\t")
       s.gsub(/[\u0000-\u001f\u007f]/, "?")
     end
@@ -82,7 +89,7 @@ module FileBrowser
     def of(name, directory: false, executable: false)
       return :directory if directory
 
-      ext = File.extname(name).delete_prefix(".").downcase
+      ext = extension(name)
       return :image if IMAGE.include?(ext)
       return :text if TEXT.include?(ext) || TEXT_NAMES.include?(name)
       return :archive if ARCHIVE.include?(ext)
@@ -93,19 +100,25 @@ module FileBrowser
       :file
     end
 
-    def loadable_image?(name) = LOADABLE_IMAGES.include?(File.extname(name).delete_prefix(".").downcase)
+    def loadable_image?(name) = LOADABLE_IMAGES.include?(extension(name))
+
+    def extension(name) = File.extname(Format.scrub(name)).delete_prefix(".").downcase
   end
 
   # One directory entry. Display strings are formatted once, at scan time, so
-  # drawing thousands of rows doesn't re-format every frame.
+  # drawing thousands of rows doesn't re-format every frame. `name`/`path` are
+  # the raw bytes from the filesystem (maybe not valid UTF-8) and are only
+  # used for file access; `key` is a scrubbed, downcased name for sorting
+  # and typeahead.
   class Entry
     attr_reader :name, :path, :lstat, :stat, :error, :link_target, :category,
-                :display_name, :size_label, :mtime_label
+                :display_name, :key, :size_label, :mtime_label
 
     def initialize(dir, name)
       @name = name
       @path = File.join(dir, name)
       @display_name = Format.printable(name)
+      @key = Format.scrub(name, "\uFFFD").downcase
       begin
         @lstat = File.lstat(@path)
       rescue SystemCallError => e
@@ -209,7 +222,7 @@ module FileBrowser
                   when :mtime then e.mtime.to_f
                   else 0
                   end
-        [primary, e.name.downcase, e.name]
+        [primary, e.key, e.name]
       end
       sorted.reverse! if @reverse
       dirs, files = sorted.partition(&:directory?)
@@ -286,8 +299,8 @@ module FileBrowser
     def find_prefix(prefix)
       return false if prefix.empty? || size.zero?
 
-      down = prefix.downcase
-      idx = (0...size).map { |i| (@selected + i) % size }.find { |i| entries[i].name.downcase.start_with?(down) }
+      down = Format.scrub(prefix, "\uFFFD").downcase
+      idx = (0...size).map { |i| (@selected + i) % size }.find { |i| entries[i].key.start_with?(down) }
       select(idx) if idx
       !idx.nil?
     end
@@ -345,8 +358,9 @@ module FileBrowser
     end
 
     # Breadcrumb segments: [[label, path], ...] from "/" down to cwd.
+    # Split as bytes: String#split raises on invalid UTF-8.
     def breadcrumbs
-      parts = path.split("/").reject(&:empty?)
+      parts = path.b.split("/").reject(&:empty?).map { |p| p.force_encoding(path.encoding) }
       acc = ""
       [["/", "/"]] + parts.map { |p| [Format.printable(p), (acc = "#{acc}/#{p}")] }
     end
