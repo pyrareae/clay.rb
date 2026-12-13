@@ -45,6 +45,41 @@ class BuilderTest < Minitest::Test
     assert_equal [[:rectangle, 0, 0, 10, 2], [:text, 1, 1, 1, 1]], rects(cmds)
   end
 
+  # Issue: an override changing a sizing axis's type kept the style's size
+  # (grow clamped to the fixed 10), because axes were merged field by field.
+  def test_style_fixed_width_overridden_by_grow
+    style = Clayrb::Style.new(width: 10, height: 1)
+    @ui.layout { |c| c.box(:root, width: :grow, height: :grow) { c.box(:a, style, width: :grow, bg: :red) } }
+    assert_equal 40.0, @ui.bounds(:a)[:width]
+  end
+
+  def test_style_fixed_width_overridden_by_fit
+    style = Clayrb::Style.new(width: 10, height: 1)
+    @ui.layout { |c| c.box(:a, style, width: :fit) { c.box(width: 3, height: 1) } }
+    assert_equal 3.0, @ui.bounds(:a)[:width]
+  end
+
+  def test_percent_and_fixed_override_each_other
+    half = Clayrb::Style.new(width: "50%", height: 1)
+    fixed = Clayrb::Style.new(width: 7, height: 1)
+    @ui.layout do |c|
+      c.box(:root, width: :grow, height: :grow, direction: :column) do
+        c.box(:p2f, half, width: 6)
+        c.box(:f2p, fixed, width: "25%")
+        c.box(:f2g, fixed, width: Clayrb::Sizing.grow(max: 20))
+      end
+    end
+    assert_equal 6.0, @ui.bounds(:p2f)[:width]
+    assert_equal 10.0, @ui.bounds(:f2p)[:width]
+    assert_equal 20.0, @ui.bounds(:f2g)[:width]
+  end
+
+  def test_raw_sizing_hash_override_replaces_the_axis
+    style = Clayrb::Style.new(width: 10, height: 1)
+    @ui.layout { |c| c.box(:root, width: :grow, height: :grow) { c.box(:a, style, width: { type: :grow }) } }
+    assert_equal 40.0, @ui.bounds(:a)[:width]
+  end
+
   def test_styles_with_overrides
     card = Clayrb::Style.new(padding: 2, bg: :gray, width: 10, height: 4)
     cmds = @ui.layout do |c|
@@ -154,6 +189,38 @@ class BuilderTest < Minitest::Test
     plain = @ui.layout(&frame).first[:render_data][:rectangle][:background_color]
     assert_equal 220.0, hovered[:r], "red while hovered"
     assert_equal 128.0, plain[:r], "gray otherwise"
+  end
+
+  def test_hover_can_change_the_sizing_type
+    [{ width: 10, height: 1 }, Clayrb::Style.new(width: 10, height: 1)].each do |base|
+      ui = new_ui
+      frame = proc do |c|
+        c.box(:root, width: :grow, height: :grow) do
+          base.is_a?(Hash) ? c.box(:a, **base, hover: { width: :grow }) : c.box(:a, base, hover: { width: :grow })
+        end
+      end
+      ui.layout(&frame)
+      assert_equal 10.0, ui.bounds(:a)[:width]
+      ui.pointer(1, 0)
+      ui.layout(&frame)
+      assert_equal 40.0, ui.bounds(:a)[:width], "grows while hovered (#{base.class})"
+    end
+  end
+
+  def test_hover_switches_between_percent_and_fixed
+    frame = proc do |c|
+      c.box(:root, width: :grow, height: :grow, direction: :column) do
+        c.box(:p2f, width: "50%", height: 1, hover: { width: 6 })
+        c.box(:f2p, width: 7, height: 1, hover: { width: "25%" })
+      end
+    end
+    @ui.layout(&frame)
+    @ui.pointer(1, 0)
+    @ui.layout(&frame)
+    assert_equal 6.0, @ui.bounds(:p2f)[:width], "percent -> fixed"
+    @ui.pointer(1, 1)
+    @ui.layout(&frame)
+    assert_equal 10.0, @ui.bounds(:f2p)[:width], "fixed -> percent"
   end
 
   def test_hover_option_accepts_a_style_and_needs_an_id

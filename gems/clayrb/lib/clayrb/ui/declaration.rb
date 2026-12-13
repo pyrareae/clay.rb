@@ -178,9 +178,13 @@ module Clayrb
     OPAQUE_KEYS = %i[user_data image_data custom_data].freeze
 
     # Recursive merge where `b` wins; used to layer styles and overrides.
+    # A sizing axis (sizing: { width:, height: }) is replaced whole, never
+    # merged: changing its type must not keep the old size.
     def deep_merge(a, b)
       a.merge(b) do |key, x, y|
-        x.is_a?(Hash) && y.is_a?(Hash) && !OPAQUE_KEYS.include?(key) ? deep_merge(x, y) : y
+        next y unless x.is_a?(Hash) && y.is_a?(Hash) && !OPAQUE_KEYS.include?(key)
+
+        key == :sizing ? x.merge(y) : deep_merge(x, y)
       end
     end
   end

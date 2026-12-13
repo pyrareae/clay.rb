@@ -8,11 +8,31 @@ class DeclarationTest < Minitest::Test
 
   def test_sizing_values
     decl = D.element(width: :grow, height: 10)
-    assert_equal({ type: :grow }, decl[:layout][:sizing][:width])
+    assert_equal({ type: :grow, size: { min_max: [0, 0] } }, decl[:layout][:sizing][:width])
     assert_equal({ type: :fixed, size: { min_max: [10, 10] } }, decl[:layout][:sizing][:height])
-    assert_equal({ type: :percent, size: { percent: 0.25 } }, D.element(width: "25%")[:layout][:sizing][:width])
+    assert_equal({ type: :percent, size: { min_max: [0, 0], percent: 0.25 } }, D.element(width: "25%")[:layout][:sizing][:width])
     assert_equal({ type: :grow, size: { min_max: [5, 9] } }, D.element(width: Clayrb::Sizing.grow(min: 5, max: 9))[:layout][:sizing][:width])
     assert_raises(ArgumentError) { D.element(width: :huge) }
+  end
+
+  # Sizing axes are applied over a base field by field, so each must be
+  # complete (type and size) to replace the base's axis.
+  def test_raw_sizing_hashes_are_completed
+    sizing = ->(v) { D.element(width: v)[:layout][:sizing][:width] }
+    assert_equal({ type: :grow, size: { min_max: [0, 0] } }, sizing.({ type: :grow }))
+    assert_equal({ type: :fit, size: { min_max: [4, 0] } }, sizing.({ size: { min_max: [4] } }))
+    assert_equal({ type: :grow, size: { min_max: { min: 0, max: 8 } } }, sizing.({ type: :grow, size: { min_max: { max: 8 } } }))
+    assert_equal({ type: :percent, size: { min_max: [0, 0], percent: 0.5 } }, sizing.({ type: :percent, size: { percent: 0.5 } }))
+  end
+
+  def test_deep_merge_replaces_sizing_axes_whole
+    base = D.element(width: 10, height: 1, padding: 1)
+    merged = D.deep_merge(base, D.element(width: :grow, gap: 2))
+    assert_equal({ width: { type: :grow, size: { min_max: [0, 0] } }, height: { type: :fixed, size: { min_max: [1, 1] } } },
+                 merged[:layout][:sizing])
+    assert_equal [1, 2], merged[:layout].values_at(:padding, :child_gap)
+    merged = D.deep_merge(D.element(width: "50%"), D.element(width: 6))
+    assert_equal({ type: :fixed, size: { min_max: [6, 6] } }, merged[:layout][:sizing][:width])
   end
 
   def test_padding_shorthands_follow_css_order
