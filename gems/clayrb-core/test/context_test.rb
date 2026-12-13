@@ -15,6 +15,53 @@ class ContextTest < Minitest::Test
     assert_same a, Clayrb::Core::Context.current
   end
 
+  def test_new_context_inside_layout_does_not_steal_current
+    outer = new_context
+    inner = nil
+    cmds = outer.layout do
+      element do
+        inner = new_context(width: 5, height: 5)
+        assert outer.current?, "the mid-layout context must stay current"
+        Raw.open_text_element("x")
+      end
+    end
+    assert_equal 1, cmds.size
+    refute outer.in_layout?
+    refute inner.in_layout?
+    assert_equal 1, outer.layout { Raw.open_text_element("ok") }.size
+    # The context created mid-layout is fully usable afterwards.
+    inner.measure_text = MONO
+    assert_equal 1, inner.layout { Raw.open_text_element("in") }.size
+    assert inner.current?
+  end
+
+  def test_exception_after_block_switched_current_still_ends_layout
+    outer = new_context
+    other = new_context
+    assert_raises(RuntimeError) do
+      outer.layout do
+        other.send(:_force_current)
+        raise "boom"
+      end
+    end
+    refute outer.in_layout?, "outer layout must be ended despite the switch"
+    refute other.in_layout?
+    assert_equal 1, outer.layout { Raw.open_text_element("ok") }.size
+    assert_equal 1, other.layout { Raw.open_text_element("ok") }.size
+  end
+
+  def test_exception_after_new_context_inside_layout
+    outer = new_context
+    assert_raises(RuntimeError) do
+      outer.layout do
+        new_context
+        raise "boom"
+      end
+    end
+    refute outer.in_layout?
+    assert_equal 1, outer.layout { Raw.open_text_element("ok") }.size
+  end
+
   def test_capacity_options_change_arena_size
     small = new_context(max_element_count: 256)
     big = new_context(max_element_count: 16_384)

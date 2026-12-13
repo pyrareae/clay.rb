@@ -269,8 +269,12 @@ static VALUE context_setup(VALUE self, VALUE width, VALUE height, VALUE max_elem
     if (elements <= 0 || words <= 0) rb_raise(rb_eArgError, "capacities must be positive");
     Clay_Dimensions dims = { (float)NUM2DBL(width), (float)NUM2DBL(height) };
 
-    /* Capacity setters act on the *current* context, or on clay's defaults
-     * when there is none - so detach, set defaults, size and initialize. */
+    /* Capacity setters act on clay's *current* context, or on clay's
+     * defaults when there is none - so detach, set defaults, size and
+     * initialize. Clay_Initialize also makes the new context clay's current
+     * one internally, so clay's current context must be put back afterwards
+     * on every path. */
+    clayrb_context *prev = clayrb_current;
     Clay_SetCurrentContext(NULL);
     Clay_SetMaxElementCount(elements);
     Clay_SetMaxMeasureTextCacheWordCount(words);
@@ -278,7 +282,7 @@ static VALUE context_setup(VALUE self, VALUE width, VALUE height, VALUE max_elem
 
     ctx->memory = malloc(size);
     if (!ctx->memory) {
-        if (clayrb_current) Clay_SetCurrentContext(clayrb_current->clay);
+        if (prev) Clay_SetCurrentContext(prev->clay);
         rb_raise(rb_eNoMemError, "clayrb: failed to allocate %u bytes for clay arena", size);
     }
     ctx->memory_size = size;
@@ -287,10 +291,21 @@ static VALUE context_setup(VALUE self, VALUE width, VALUE height, VALUE max_elem
     Clay_Arena arena = Clay_CreateArenaWithCapacityAndMemory(size, ctx->memory);
     Clay_ErrorHandler handler = { clayrb_error_handler, ctx };
     ctx->clay = Clay_Initialize(arena, dims, handler);
-    if (!ctx->clay) rb_raise(eError, "Clay_Initialize failed");
-
-    make_current(ctx);
+    if (!ctx->clay) {
+        if (prev) Clay_SetCurrentContext(prev->clay);
+        rb_raise(eError, "Clay_Initialize failed");
+    }
+    /* Per-context setting: needs the new context current in clay. */
     Clay_SetMeasureTextFunction(clayrb_measure_text, ctx);
+
+    /* A new context normally becomes current. But if another context is
+     * mid-layout (e.g. a context created inside a layout block), switching
+     * would strand that layout, so leave it current and give clay back its
+     * context; the new one can be made current once that layout ends. */
+    if (prev && prev->in_layout)
+        Clay_SetCurrentContext(prev->clay);
+    else
+        make_current(ctx);
     return self;
 }
 
@@ -299,6 +314,13 @@ static VALUE context_make_current(VALUE self) {
     if (clayrb_current && clayrb_current != ctx && clayrb_current->in_layout)
         rb_raise(eLayoutStateError, "cannot switch contexts while another context is mid-layout");
     make_current(ctx);
+    return self;
+}
+
+/* Makes self current without the mid-layout guard. Only for Context#layout
+ * to get back to its own context (the one that is mid-layout) for cleanup. */
+static VALUE context_force_current(VALUE self) {
+    make_current(get_context(self));
     return self;
 }
 
@@ -894,6 +916,7 @@ RUBY_FUNC_EXPORTED void Init_clayrb_core(void) {
     rb_define_private_method(cContext, "_setup", context_setup, 4);
     rb_define_singleton_method(cContext, "current", context_s_current, 0);
     rb_define_method(cContext, "make_current", context_make_current, 0);
+    rb_define_private_method(cContext, "_force_current", context_force_current, 0);
     rb_define_method(cContext, "current?", context_current_p, 0);
     rb_define_method(cContext, "measure_text=", context_set_measure_text, 1);
     rb_define_method(cContext, "measure_text_callable", context_get_measure_text, 0);

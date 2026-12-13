@@ -41,9 +41,15 @@ module Clayrb
           yield Raw
         rescue Exception # rubocop:disable Lint/RescueException
           # Keep clay consistent, then let the original error propagate.
-          Raw.end_layout rescue nil # rubocop:disable Style/RescueModifier
+          # Raw.end_layout acts on the *current* context, so get back to this
+          # one first in case the block switched away.
+          if in_layout?
+            _force_current
+            Raw.end_layout rescue nil # rubocop:disable Style/RescueModifier
+          end
           raise
         end
+        _force_current if in_layout?
         Raw.end_layout
       end
     end
