@@ -142,6 +142,36 @@ class BuilderTest < Minitest::Test
     refute @ui.scroll_to(:missing, y: 0)
   end
 
+  # Issue (file browser): hovered? runs inside the block, after the element
+  # is configured, so it couldn't change the element's own style.
+  def test_hover_option_styles_the_element_itself
+    frame = proc { |c| c.box(:btn, width: 5, height: 2, bg: :gray, hover: { bg: :red }) }
+    @ui.layout(&frame)
+    @ui.pointer(1, 1)
+    hovered = @ui.layout(&frame).first[:render_data][:rectangle][:background_color]
+    @ui.pointer(30, 8)
+    @ui.layout(&frame) # hover is hit-tested against the previous frame
+    plain = @ui.layout(&frame).first[:render_data][:rectangle][:background_color]
+    assert_equal 220.0, hovered[:r], "red while hovered"
+    assert_equal 128.0, plain[:r], "gray otherwise"
+  end
+
+  def test_hover_option_accepts_a_style_and_needs_an_id
+    hot = Clayrb::Style.new(bg: :red)
+    @ui.layout { |c| c.box(:a, width: 2, height: 2, hover: hot) }
+    assert_raises(ArgumentError) { @ui.layout { |c| c.box(width: 2, hover: { bg: :red }) } }
+  end
+
+  # Issue (file browser): indexed ids had to be [name, Integer];
+  # [:header, :name] raised a TypeError from Integer().
+  def test_composite_ids
+    ids = [[:header, :name], [:header, :size], [:cell, 3, :name], [:row, 2]].map { |id| @ui.element_id(id).to_h[:id] }
+    assert_equal ids.uniq, ids, "all distinct"
+    assert_equal Clayrb::Core::Raw.hash_string("row", 2, 0)[:id], ids.last, "[name, Integer] is still CLAY_IDI"
+    cmds = @ui.layout { |c| c.box([:header, :name], width: 3, height: 1, bg: :red) }
+    assert_equal 1, cmds.size
+  end
+
   def test_hover
     frame = proc do |c|
       c.box(:btn, width: 5, height: 2) { c.text(c.hovered? ? "on" : "off") }

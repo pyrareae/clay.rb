@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "fileutils"
 require "raylib"
 require "clayrb/core"
 require_relative "raylib/version"
@@ -77,9 +78,23 @@ module Clayrb
     # look the same size on any screen and stay sharp on HiDPI ones.
     #
     # Options: frames: N (stop after N frames), screenshot: "out.png" (saved
-    # on the last frame) - handy for smoke tests. lib: see load!.
-    def run(width: 1024, height: 768, title: "clayrb", fps: 60, fonts: [], background: [24, 24, 28],
-            frames: nil, screenshot: nil, resizable: true, hidpi: true, lib: nil)
+    # on the last frame, to exactly that path) - handy for smoke tests.
+    # scroll_speed: pixels per mouse-wheel step. lib: see load!.
+    #
+    # For a loop of your own (input handling, timing, custom exit), call
+    # Window#step instead of Window#frame:
+    #
+    #   Clayrb::Raylib.run(title: "app") do |window|
+    #     ui = Clayrb::UI.new(width: window.width, height: window.height, measure_text: window.renderer)
+    #     while window.open?
+    #       handle_keys
+    #       stats = window.step(ui) { |c| build(c) }
+    #       puts stats.layout_ms if debug?
+    #     end
+    #   end
+    def run(width: 1024, height: 768, title: "clayrb", fps: 60, fonts: [], codepoints: nil,
+            background: [24, 24, 28], frames: nil, screenshot: nil, resizable: true, hidpi: true,
+            scroll_speed: 20, lib: nil)
       load!(lib: lib)
       flags = R::FLAG_MSAA_4X_HINT
       flags |= R::FLAG_WINDOW_RESIZABLE if resizable
@@ -88,23 +103,63 @@ module Clayrb
       R.InitWindow(width, height, title)
       R.SetTargetFPS(fps)
       scale = hidpi ? R.GetWindowScaleDPI().x : 1.0
-      window = Window.new(Renderer.new(fonts: fonts, scale: scale), background, frames, screenshot, hidpi)
+      renderer = Renderer.new(fonts: fonts, codepoints: codepoints, scale: scale)
+      window = Window.new(renderer, background: background, frames: frames, screenshot: screenshot,
+                                    hidpi: hidpi, scroll_speed: scroll_speed)
       yield window
     ensure
       R.CloseWindow() if @loaded && R.IsWindowReady()
     end
 
+    # Raised by load_texture when an image can't be loaded.
+    class ImageLoadError < StandardError; end
+
+    # Formats the raylib bundled with raylib-bindings was built without.
+    BUNDLED_UNSUPPORTED_FORMATS = %w[.jpg .jpeg .tga .psd].freeze
+
+    # Loads an image file as a GPU texture (needs an open window), with
+    # bilinear filtering. Pass the result as `image:` in a layout; free it with
+    # `::Raylib.UnloadTexture(texture)` when done.
+    # @param path [String]
+    # @return [::Raylib::Texture2D]
+    # @raise [ImageLoadError] if the file is missing or raylib can't decode it
+    def load_texture(path)
+      raise ImageLoadError, "no such file: #{path}" unless File.file?(path)
+
+      texture = R.LoadTexture(path)
+      if texture.id.zero?
+        ext = File.extname(path).downcase
+        hint = if BUNDLED_UNSUPPORTED_FORMATS.include?(ext) && library == bundled_library_path
+                 " The raylib bundled with raylib-bindings is built without #{ext} support; build raylib " \
+                   "with SUPPORT_FILEFORMAT_#{ext.delete('.').upcase.sub('JPEG', 'JPG')} and point " \
+                   "CLAYRB_RAYLIB_LIB at it."
+               else
+                 " The file may be corrupt, or its format isn't enabled in this raylib build."
+               end
+        raise ImageLoadError, "could not load #{path}.#{hint}"
+      end
+      R.SetTextureFilter(texture, R::TEXTURE_FILTER_BILINEAR)
+      texture
+    end
+
+    # Timings for one Window#step. Times are milliseconds; render_ms excludes
+    # waiting for vsync / the FPS cap.
+    FrameStats = Struct.new(:frame, :layout_ms, :render_ms, :commands, keyword_init: true)
+
     # Handle passed to the block of Raylib.run.
     class Window
       attr_reader :renderer, :frame_count
+      attr_accessor :scroll_speed
 
-      def initialize(renderer, background, frames, screenshot, hidpi)
+      def initialize(renderer, background:, frames:, screenshot:, hidpi:, scroll_speed:)
         @renderer = renderer
         @hidpi = hidpi
         @background = R::Color.from_u8(*background, 255)
         @frames = frames
         @screenshot = screenshot
+        @scroll_speed = scroll_speed
         @frame_count = 0
+        @pending_screenshot = nil
       end
 
       # Logical size (what layouts are built in).
@@ -114,32 +169,74 @@ module Clayrb
       # Display scale: framebuffer pixels per logical unit.
       def scale = @hidpi ? R.GetWindowScaleDPI().x : 1.0
 
-      # Runs the frame loop until the window closes, building the layout with
-      # the given block each frame.
+      # False once the user closed the window (or pressed Escape).
+      def open? = !R.WindowShouldClose()
+
+      # Save the next frame drawn by #step to `path` (directories are created).
+      def screenshot(path)
+        @pending_screenshot = path
+      end
+
+      # Runs one frame: feeds window size, pointer and wheel input to `ui`
+      # (unless input: false), builds the layout with the block, and draws it.
+      # @param ui [#layout, #resize, #pointer, #scroll] e.g. a Clayrb::UI
+      # @return [FrameStats]
+      def step(ui, input: true, &block)
+        # The scale changes when the window moves to a monitor with a
+        # different scale factor (only seen per-monitor on native Wayland).
+        ui.reset_measure_cache if @renderer.update_scale(scale) && ui.respond_to?(:reset_measure_cache)
+        ui.resize(width, height)
+        feed_input(ui) if input
+
+        t0 = now
+        commands = ui.layout(&block)
+        t1 = now
+        R.BeginDrawing()
+        R.ClearBackground(@background)
+        @renderer.render(commands)
+        t2 = now
+        capture(@pending_screenshot) if @pending_screenshot
+        @pending_screenshot = nil
+        R.EndDrawing()
+
+        @frame_count += 1
+        FrameStats.new(frame: @frame_count, layout_ms: (t1 - t0) * 1000, render_ms: (t2 - t1) * 1000,
+                       commands: commands.size)
+      end
+
+      # Runs frames until the window closes (or the `frames:` limit given to
+      # Raylib.run is reached), building the layout with the block each frame.
       def frame(ui, &block)
-        until R.WindowShouldClose()
-          # The scale changes when the window moves to a monitor with a
-          # different scale factor (only seen per-monitor on native Wayland).
-          if @renderer.update_scale(scale) && ui.respond_to?(:reset_measure_cache)
-            ui.reset_measure_cache
-          end
-          ui.resize(width, height)
-          mouse = R.GetMousePosition()
-          ui.pointer(mouse.x, mouse.y, down: R.IsMouseButtonDown(R::MOUSE_BUTTON_LEFT))
-          wheel = R.GetMouseWheelMoveV()
-          ui.scroll(wheel.x * 20, wheel.y * 20, dt: R.GetFrameTime())
+        while open?
+          last = @frames && @frame_count + 1 >= @frames
+          screenshot(@screenshot) if last && @screenshot
+          step(ui, &block)
+          break if last
+        end
+      end
 
-          commands = ui.layout(&block)
-          R.BeginDrawing()
-          R.ClearBackground(@background)
-          @renderer.render(commands)
-          R.EndDrawing()
+      private
 
-          @frame_count += 1
-          next unless @frames && @frame_count >= @frames
+      def feed_input(ui)
+        mouse = R.GetMousePosition()
+        ui.pointer(mouse.x, mouse.y, down: R.IsMouseButtonDown(R::MOUSE_BUTTON_LEFT))
+        wheel = R.GetMouseWheelMoveV()
+        ui.scroll(wheel.x * @scroll_speed, wheel.y * @scroll_speed, dt: R.GetFrameTime())
+      end
 
-          R.TakeScreenshot(@screenshot) if @screenshot
-          break
+      def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      # raylib's TakeScreenshot drops the directory; read the framebuffer and
+      # export it ourselves so the file lands exactly at `path`.
+      def capture(path)
+        path = File.expand_path(path)
+        FileUtils.mkdir_p(File.dirname(path))
+        R.rlDrawRenderBatchActive() # flush batched draws to the framebuffer first
+        image = R.LoadImageFromScreen()
+        begin
+          raise ImageLoadError, "could not write screenshot to #{path}" unless R.ExportImage(image, path)
+        ensure
+          R.UnloadImage(image)
         end
       end
     end

@@ -38,11 +38,23 @@ module Clayrb
     # See Clayrb::Declaration::ELEMENT_KEYS for options. Pass `scroll: true`
     # (or :vertical/:horizontal) for a scroll container wired to clay's
     # internal scroll offset.
-    def box(id = nil, style = nil, scroll: nil, **opts, &block)
+    #
+    # `hover:` (options Hash or Style) is applied on top while the pointer is
+    # over this element - e.g. `box(:btn, BUTTON, hover: { bg: :blue })`. It
+    # needs an id, and like all clay hit testing it reflects the pointer
+    # position fed by UI#pointer against the previous frame's layout.
+    # (`hovered?` inside the block can only affect children.)
+    def box(id = nil, style = nil, scroll: nil, hover: nil, **opts, &block)
       id, style = nil, id if style.nil? && id.is_a?(Style)
+      raise ArgumentError, "hover: needs an element id (hover is tracked per id)" if hover && id.nil?
+
       Raw.open_element
       begin
         overrides = opts.empty? ? nil : Declaration.element(opts)
+        if hover && Raw.pointer_over(element_id(id))
+          extra = hover.is_a?(Style) ? hover.to_declaration : Declaration.element(hover)
+          overrides = overrides ? Declaration.deep_merge(overrides, extra) : extra
+        end
         if scroll
           clip = Declaration.clip(scroll).merge(child_offset: Raw.get_scroll_offset)
           overrides = overrides ? Declaration.deep_merge(overrides, clip: clip) : { clip: clip }

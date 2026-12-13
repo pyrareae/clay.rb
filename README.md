@@ -61,6 +61,14 @@ CLAYRB_RAYLIB_LIB=/path/to/libraylib.so bundle exec ruby examples/raylib_demo.rb
 # or Clayrb::Raylib.run(lib: "/path/to/libraylib.so") / Clayrb::Raylib.load!(lib: ...)
 ```
 
+### Images
+
+`Clayrb::Raylib.load_texture(path)` loads an image for `image:` elements
+and raises `Clayrb::Raylib::ImageLoadError` with an explanation when it can't.
+The raylib bundled with `raylib-bindings` is built without JPEG, TGA and PSD
+support. PNG, BMP, GIF (first frame) and QOI work. For JPEG, use a raylib
+build with `SUPPORT_FILEFORMAT_JPG` via `CLAYRB_RAYLIB_LIB`.
+
 A `.devcontainer` is provided for headless work (everything except opening a
 raylib window).
 

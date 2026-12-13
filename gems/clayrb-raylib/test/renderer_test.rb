@@ -77,6 +77,77 @@ end
 
 # Opens a real window. Opt in with CLAYRB_GUI_TESTS=1 (needs a display).
 class RaylibWindowTest < Minitest::Test
+  def setup
+    skip "set CLAYRB_GUI_TESTS=1 to run" unless ENV["CLAYRB_GUI_TESTS"]
+  end
+
+  def raw_ui(window)
+    ctx = Clayrb::Core::Context.new(width: window.width, height: window.height,
+                                    measure_text: window.renderer.method(:measure_text))
+    Struct.new(:ctx) do
+      def resize(w, h) = (ctx.make_current; Clayrb::Core::Raw.set_layout_dimensions([w, h]))
+      def pointer(x, y, down:) = Clayrb::Core::Raw.set_pointer_state([x, y], down)
+      def scroll(dx, dy, dt:) = Clayrb::Core::Raw.update_scroll_containers(false, [dx, dy], dt)
+      def layout(&) = ctx.layout(&)
+    end.new(ctx)
+  end
+
+  def red_frame(raw)
+    raw.open_element
+    raw.configure_open_element(layout: { sizing: { width: { type: :grow }, height: { type: :grow } } },
+                               background_color: [200, 50, 50, 255])
+    raw.close_element
+  end
+
+  # Issue (file browser): raylib's TakeScreenshot keeps only the basename and
+  # writes to the working directory, so screenshot: "/some/dir/x.png" was lost.
+  def test_screenshot_honours_the_full_path
+    Dir.mktmpdir do |out|
+      Dir.mktmpdir do |cwd|
+        path = File.join(out, "nested", "shot.png")
+        Dir.chdir(cwd) do
+          Clayrb::Raylib.run(width: 200, height: 100, title: "shot", frames: 2, screenshot: path) do |w|
+            w.frame(raw_ui(w)) { |raw| red_frame(raw) }
+          end
+        end
+        assert File.size?(path), "screenshot should be written to #{path}"
+        image = Raylib.LoadImage(path)
+        pixel = Raylib.GetImageColor(image, image.width / 2, image.height / 2)
+        Raylib.UnloadImage(image)
+        assert_equal [200, 50, 50], [pixel.r, pixel.g, pixel.b], "screenshot shows the drawn frame"
+        assert_empty Dir.children(cwd), "nothing written to the working directory"
+      end
+    end
+  end
+
+  # Issue (file browser): Window#frame owns the whole loop - no way to handle
+  # input, time phases or stop on your own terms.
+  def test_step_runs_one_frame_and_reports_timings
+    stats = []
+    Clayrb::Raylib.run(width: 200, height: 100, title: "step") do |w|
+      ui = raw_ui(w)
+      3.times { stats << w.step(ui) { |raw| red_frame(raw) } }
+      assert w.open?
+    end
+    assert_equal [1, 2, 3], stats.map(&:frame)
+    assert stats.all? { |s| s.layout_ms >= 0 && s.render_ms >= 0 && s.commands == 1 }
+  end
+
+  # Issue (file browser): JPEG silently fails with the bundled raylib.
+  def test_load_texture_explains_unsupported_formats
+    Dir.mktmpdir do |dir|
+      jpg = File.join(dir, "x.jpg")
+      File.binwrite(jpg, "\xFF\xD8\xFF\xE0".b + ("\0" * 64))
+      Clayrb::Raylib.run(width: 100, height: 100, title: "tex") do |_w|
+        err = assert_raises(Clayrb::Raylib::ImageLoadError) { Clayrb::Raylib.load_texture(jpg) }
+        assert_match(/CLAYRB_RAYLIB_LIB/, err.message)
+        assert_raises(Clayrb::Raylib::ImageLoadError) { Clayrb::Raylib.load_texture(File.join(dir, "missing.png")) }
+      end
+    end
+  end
+end
+
+class RaylibWindowSmokeTest < Minitest::Test
   def test_renders_frames_and_screenshot
     skip "set CLAYRB_GUI_TESTS=1 to run" unless ENV["CLAYRB_GUI_TESTS"]
 

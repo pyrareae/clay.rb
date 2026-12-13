@@ -103,7 +103,9 @@ module Clayrb
       with_context { Raw.set_culling_enabled(on) }
     end
 
-    # Symbol/String -> clay id; [name, index] -> indexed id. Returns a
+    # Symbol/String -> clay id; [name, Integer] -> indexed id (CLAY_IDI);
+    # any other Array (e.g. [:header, :name], [:cell, 3, :size]) -> an id
+    # from its parts joined with "/". Returns a
     # precompiled Core::Structs::ElementId (cached), or passes a Hash/struct
     # through.
     def element_id(id, cache = @id_cache)
@@ -114,8 +116,15 @@ module Clayrb
         hash = with_context do
           case id
           when Symbol, String then Raw.hash_string(id.to_s, 0, 0)
-          when Array then Raw.hash_string(id[0].to_s, Integer(id[1]), 0)
-          else raise ArgumentError, "element ids are Symbols, Strings or [name, index], got #{id.inspect}"
+          when Array
+            raise ArgumentError, "empty element id" if id.empty?
+
+            if id.length == 2 && id[1].is_a?(Integer)
+              Raw.hash_string(id[0].to_s, id[1], 0) # == CLAY_IDI(name, index)
+            else
+              Raw.hash_string(id.map(&:to_s).join("/"), 0, 0)
+            end
+          else raise ArgumentError, "element ids are Symbols, Strings or Arrays of parts, got #{id.inspect}"
           end
         end
         cache[id.frozen? ? id : id.dup.freeze] = Core::Structs::ElementId.new(hash)
