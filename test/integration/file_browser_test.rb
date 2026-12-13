@@ -639,6 +639,52 @@ class FileBrowserLayoutTest < Minitest::Test
     refute main.handle_input(@app, "q")
   end
 
+  # Records what input handling does to the app.
+  class InputRecorder
+    attr_reader :calls
+
+    def initialize = @calls = []
+    def ui = self
+    def method_missing(name, *args, **kw) = @calls << [name, args, kw]
+    def respond_to_missing?(*) = true
+  end
+
+  def test_terminal_input_split_across_reads
+    main = FileBrowser::TerminalMain
+    input = "\e[<65;10;5M\e[<64;10;5M\e[Bx\e[1;3A\e[99zé".b
+    whole = InputRecorder.new
+    assert main.handle_input(whole, input)
+    assert_equal %i[pointer wheel pointer wheel key type_char key type_char], whole.calls.map(&:first)
+    (1...input.bytesize).each do |i|
+      app = InputRecorder.new
+      parser = main::InputParser.new
+      assert main.handle_input(app, input.byteslice(0, i), parser), "quit when split at #{i}"
+      assert main.handle_input(app, input.byteslice(i..), parser), "quit when split at #{i}"
+      refute parser.pending?
+      assert_equal whole.calls, app.calls, "split at #{i}"
+    end
+    # Byte by byte, too.
+    app = InputRecorder.new
+    parser = main::InputParser.new
+    input.each_char.flat_map(&:bytes).each { |b| assert main.handle_input(app, b.chr, parser) }
+    assert_equal whole.calls, app.calls
+  end
+
+  def test_terminal_quit_keys
+    main = FileBrowser::TerminalMain
+    refute main.handle_input(InputRecorder.new, "q")
+    refute main.handle_input(InputRecorder.new, "\e") # nothing follows: a lone Esc
+    refute main.handle_input(InputRecorder.new, "\e[B\e")
+    parser = main::InputParser.new
+    assert_empty parser.feed("\e[<64;10;5M\e").map(&:first) - [:mouse]
+    assert parser.pending?
+    assert_equal [[:quit]], parser.flush # no more bytes arrived in time
+    refute parser.pending?
+    # A sequence cut off for good is dropped rather than typed.
+    assert_empty parser.feed("\e[<64;1")
+    assert_empty parser.flush
+  end
+
   def test_example_script_runs
     out, err, status = Open3.capture3({ "COLUMNS" => "100", "LINES" => "25" }, RbConfig.ruby,
                                       File.expand_path("../../examples/file_browser.rb", __dir__),

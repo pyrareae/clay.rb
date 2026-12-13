@@ -48,6 +48,7 @@ module FileBrowser
       cols, rows = Clayrb::Terminal.size
       app, renderer = build(path, width: cols, height: rows)
       ui = app.ui
+      parser = InputParser.new
       Clayrb::Terminal.fullscreen do
         $stdout.write("\e[?1000h\e[?1006h") # SGR mouse: clicks + wheel
         $stdin.raw do
@@ -67,7 +68,7 @@ module FileBrowser
             t2 = clock
             app.stats.record(layout_ms: (t1 - t0) * 1000, render_ms: (t2 - t1) * 1000,
                              commands: commands.size)
-            break unless handle_input(app, read_input)
+            break unless apply(app, read_input(parser))
           end
         end
       ensure
@@ -77,32 +78,103 @@ module FileBrowser
 
     def clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-    def read_input
+    # How long a trailing Esc waits for the rest of its sequence before it
+    # counts as a lone Esc keypress.
+    ESC_TIMEOUT = 0.04
+
+    def read_input(parser)
       $stdin.wait_readable
-      buf = $stdin.read_nonblock(64, exception: false)
-      buf.is_a?(String) ? buf : ""
+      events = []
+      loop do
+        buf = $stdin.read_nonblock(64, exception: false)
+        events.concat(parser.feed(buf)) if buf.is_a?(String)
+        return events unless parser.pending?
+        # A sequence split across reads: give the rest a moment to arrive.
+        return events.concat(parser.flush) unless $stdin.wait_readable(ESC_TIMEOUT)
+      end
+    end
+
+    # Turns raw terminal bytes into events, holding back an incomplete
+    # trailing escape sequence (or UTF-8 character) until the next feed, since
+    # a read can end anywhere, e.g. in the middle of a mouse wheel report.
+    #   [:mouse, button, col, row, press]  [:key, sym]  [:char, str]  [:quit]
+    class InputParser
+      INCOMPLETE = /\A\e(?:\[[\d;<]*)?\z/n # Esc, or a CSI cut short
+
+      def initialize = @pending = "".b
+
+      def pending? = !@pending.empty?
+
+      def feed(bytes)
+        buf = @pending + bytes.b
+        @pending = "".b
+        events = []
+        until buf.empty?
+          if (m = buf.match(/\A\e\[<(\d+);(\d+);(\d+)([Mm])/n))
+            buf = m.post_match
+            events << [:mouse, m[1].to_i, m[2].to_i, m[3].to_i, m[4] == "M"]
+          elsif (seq = KEYS.keys.select { |k| buf.start_with?(k) }.max_by(&:length))
+            buf = buf.byteslice(seq.bytesize..)
+            events << [:key, KEYS[seq]]
+          elsif buf.match?(INCOMPLETE)
+            @pending = buf # wait for the rest of the sequence
+            break
+          elsif (m = buf.match(/\A\e\[[\d;<]*[~A-Za-z]/n))
+            buf = m.post_match # drop unknown sequences
+          elsif (n = utf8_length(buf.getbyte(0))) > buf.bytesize &&
+                buf.byteslice(1..).bytes.all? { (_1 & 0xC0) == 0x80 }
+            @pending = buf # split UTF-8 character
+            break
+          else
+            ch = buf.byteslice(0, n).force_encoding(Encoding::UTF_8)
+            buf = buf.byteslice(n..)
+            case ch
+            when "q", "\u0003" then events << [:quit]
+            when "\e" then nil # Esc + something else, e.g. Alt+key: ignored
+            when "\u0008" then events << [:key, :toggle_hidden]
+            else events << [:char, ch] if ch.valid_encoding? && ch.match?(/[[:print:]]/)
+            end
+          end
+        end
+        events
+      end
+
+      # The input went quiet: whatever is held back is complete as it is. A
+      # lone Esc quits; a cut-off sequence is dropped.
+      def flush
+        pending = @pending
+        @pending = "".b
+        pending == "\e" ? [[:quit]] : []
+      end
+
+      private
+
+      def utf8_length(byte)
+        case byte
+        when 0xC0..0xDF then 2
+        when 0xE0..0xEF then 3
+        when 0xF0..0xF7 then 4
+        else 1
+        end
+      end
+    end
+
+    # Applies one buffer of input; returns false to quit. Without a parser the
+    # buffer is taken as complete (a trailing lone Esc quits). With one,
+    # incomplete sequences carry over to the next call.
+    def handle_input(app, buf, parser = nil)
+      events = parser ? parser.feed(buf) : (once = InputParser.new).feed(buf) + once.flush
+      apply(app, events)
     end
 
     # Returns false to quit.
-    def handle_input(app, buf)
-      until buf.empty?
-        if (m = buf.match(/\A\e\[<(\d+);(\d+);(\d+)([Mm])/))
-          buf = m.post_match
-          mouse(app, m[1].to_i, m[2].to_i, m[3].to_i, m[4] == "M")
-        elsif (seq = KEYS.keys.select { |k| buf.start_with?(k) }.max_by(&:length))
-          buf = buf[seq.length..]
-          app.key(KEYS[seq])
-        else
-          ch = buf[0]
-          buf = buf[1..]
-          case ch
-          when "q", "\u0003" then return false
-          when "\e"
-            return false if buf.empty? # lone Esc quits
-            buf = buf.sub(/\A\[[\d;<]*[~A-Za-z]/, "") # drop unknown sequences
-          when "\u0008" then app.key(:toggle_hidden)
-          else app.type_char(ch) if ch.match?(/[[:print:]]/)
-          end
+    def apply(app, events)
+      events.each do |type, *args|
+        case type
+        when :quit then return false
+        when :mouse then mouse(app, *args)
+        when :key then app.key(args[0])
+        when :char then app.type_char(args[0])
         end
       end
       true
