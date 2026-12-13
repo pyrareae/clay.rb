@@ -566,6 +566,16 @@ static VALUE precompiled_alloc(VALUE klass) {
     return obj;
 }
 
+/* The object's precompiled state, raising if it was never initialized (e.g.
+ * made with .allocate), so nothing reads data == NULL or clayrb_records[-1]. */
+static clayrb_precompiled *precompiled_get(VALUE self) {
+    clayrb_precompiled *pc;
+    TypedData_Get_Struct(self, clayrb_precompiled, &precompiled_type, pc);
+    if (!pc->data || pc->record < 0)
+        rb_raise(rb_eTypeError, "uninitialized %"PRIsVALUE, rb_obj_class(self));
+    return pc;
+}
+
 /* Called by generated converters when handed a T_DATA value. Returns the C
  * struct to copy, or raises. Objects that own strings/refs are kept alive for
  * the rest of the frame, since clay and the render commands point into them. */
@@ -574,6 +584,9 @@ const void *clayrb_precompiled_data(VALUE v, int record) {
         rb_raise(rb_eTypeError, "%s: expected a Hash or Structs::%s, got %"PRIsVALUE,
                  clayrb_records[record].ruby_name, clayrb_records[record].ruby_name, rb_obj_class(v));
     clayrb_precompiled *pc = RTYPEDDATA_DATA(v);
+    if (!pc->data || pc->record < 0)
+        rb_raise(rb_eTypeError, "%s: uninitialized %"PRIsVALUE,
+                 clayrb_records[record].ruby_name, rb_obj_class(v));
     if (pc->record != record)
         rb_raise(rb_eTypeError, "expected Structs::%s, got Structs::%s",
                  clayrb_records[record].ruby_name, clayrb_records[pc->record].ruby_name);
@@ -627,16 +640,14 @@ static VALUE precompiled_initialize(int argc, VALUE *argv, VALUE self) {
 }
 
 static VALUE precompiled_to_h(VALUE self) {
-    clayrb_precompiled *pc;
-    TypedData_Get_Struct(self, clayrb_precompiled, &precompiled_type, pc);
+    clayrb_precompiled *pc = precompiled_get(self);
     return clayrb_records[pc->record].to_ruby(pc->data);
 }
 
 /* Apply a Hash on top of a copy of this struct, returning a new frozen
  * object (fields absent from the Hash keep this struct's values). */
 static VALUE precompiled_merge(VALUE self, VALUE hash) {
-    clayrb_precompiled *src;
-    TypedData_Get_Struct(self, clayrb_precompiled, &precompiled_type, src);
+    clayrb_precompiled *src = precompiled_get(self);
     VALUE obj = precompiled_alloc(rb_obj_class(self));
     clayrb_precompiled *pc = RTYPEDDATA_DATA(obj);
     pc->record = src->record;
@@ -649,6 +660,26 @@ static VALUE precompiled_merge(VALUE self, VALUE hash) {
     rb_ensure(precompile_body, (VALUE)&a, precompile_ensure, (VALUE)&a);
     rb_obj_freeze(pc->owner.refs);
     return rb_obj_freeze(obj);
+}
+
+/* dup/clone: Ruby allocates a fresh (uninitialized) object, then calls this.
+ * Copy the C struct and hold the source, which owns any strings/refs the
+ * copied struct points into, so neither object frees the other's memory. */
+static VALUE precompiled_initialize_copy(VALUE self, VALUE orig) {
+    if (self == orig) return self;
+    rb_check_frozen(self);
+    clayrb_precompiled *pc;
+    TypedData_Get_Struct(self, clayrb_precompiled, &precompiled_type, pc);
+    if (pc->data) rb_raise(rb_eFrozenError, "already initialized");
+    if (rb_obj_class(self) != rb_obj_class(orig))
+        rb_raise(rb_eTypeError, "initialize_copy should take same class object");
+    clayrb_precompiled *src = precompiled_get(orig);
+    size_t size = clayrb_records[src->record].size;
+    pc->data = xmalloc(size);
+    memcpy(pc->data, src->data, size);
+    pc->record = src->record;
+    pc->owner.refs = rb_obj_freeze(rb_ary_new_from_args(1, orig));
+    return rb_obj_freeze(self);
 }
 
 void clayrb_raise_type(VALUE v, const char *type) {
@@ -954,6 +985,7 @@ RUBY_FUNC_EXPORTED void Init_clayrb_core(void) {
     rb_define_method(cStruct, "initialize", precompiled_initialize, -1);
     rb_define_method(cStruct, "to_h", precompiled_to_h, 0);
     rb_define_method(cStruct, "merge", precompiled_merge, 1);
+    rb_define_method(cStruct, "initialize_copy", precompiled_initialize_copy, 1);
     for (int i = 0; i < clayrb_record_count; i++) {
         VALUE klass = rb_define_class_under(mStructs, clayrb_records[i].ruby_name, cStruct);
         rb_ivar_set(klass, id_record_index, INT2NUM(i));

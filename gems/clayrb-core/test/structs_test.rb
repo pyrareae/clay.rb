@@ -124,6 +124,54 @@ class StructsTest < Minitest::Test
     assert_equal [12, 3, 1.0], [text[:font_size], text[:font_id], text[:text_color][:r]]
   end
 
+  def test_uninitialized_struct_raises_instead_of_crashing
+    err = assert_raises(TypeError) { S::Color.allocate.to_h }
+    assert_match(/uninitialized Clayrb::Core::Structs::Color/, err.message)
+    assert_raises(TypeError) { S::Color.allocate.merge(r: 1) }
+    assert_raises(TypeError) { S::Color.allocate.dup }
+  end
+
+  def test_abstract_struct
+    assert_raises(TypeError) { Clayrb::Core::Struct.new }
+    assert_raises(TypeError) { Clayrb::Core::Struct.allocate.to_h }
+    assert_raises(TypeError) { Clayrb::Core::Struct.allocate.merge({}) }
+    assert_raises(TypeError) { @ctx.layout { element(background_color: Clayrb::Core::Struct.allocate) } }
+  end
+
+  def test_uninitialized_struct_passed_to_converters_raises
+    err = assert_raises(TypeError) do
+      @ctx.layout { Raw.open_element; Raw.configure_open_element(S::ElementDeclaration.allocate) }
+    end
+    assert_match(/uninitialized/, err.message)
+    err = assert_raises(TypeError) { @ctx.layout { element(background_color: S::Color.allocate) } }
+    assert_match(/uninitialized Clayrb::Core::Structs::Color/, err.message)
+    assert_raises(TypeError) { S::ElementDeclaration.new(background_color: S::Color.allocate) }
+    # the context is still usable afterward
+    assert_equal 1, @ctx.layout { element(layout: { sizing: { width: fixed(1), height: fixed(1) } },
+                                          background_color: [1, 1, 1, 255]) }.to_a.size
+  end
+
+  def test_dup_and_clone_are_independent_and_gc_safe
+    payload = +"payload"
+    src = S::ElementDeclaration.new(id: Raw.hash_string("copied", 0, 0),
+                                    layout: { sizing: { width: fixed(1), height: fixed(1) } },
+                                    background_color: [1, 2, 3, 255], user_data: payload)
+    copies = [src.dup, src.clone, S::Color.new([1, 2, 3]).dup, S::Color.new([1, 2, 3]).clone]
+    expected = src.to_h
+    src = nil # rubocop:disable Lint/UselessAssignment
+    GC.start
+    assert copies.all?(&:frozen?)
+    assert_equal expected, copies[0].to_h
+    assert_equal expected, copies[1].to_h
+    assert_equal({ r: 1.0, g: 2.0, b: 3.0, a: 0.0 }, copies[2].to_h)
+    assert_equal({ r: 1.0, g: 2.0, b: 3.0, a: 0.0 }, copies[3].to_h)
+    cmds = @ctx.layout { Raw.open_element; Raw.configure_open_element(copies[0]); Raw.close_element }
+    assert_same payload, cmds.first[:user_data]
+    assert_raises(FrozenError) { copies[2].send(:initialize_copy, S::Color.new) }
+    copies = nil # rubocop:disable Lint/UselessAssignment
+    GC.start
+  end
+
   def test_structs_can_be_built_without_a_context
     out = `#{RbConfig.ruby} -I#{File.expand_path('../lib', __dir__)} -rclayrb/core -e '
       s = Clayrb::Core::Structs::ElementId.new(id: 1, string_id: "no ctx")
