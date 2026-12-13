@@ -108,7 +108,12 @@ module Clayrb
                                     hidpi: hidpi, scroll_speed: scroll_speed)
       yield window
     ensure
-      R.CloseWindow() if @loaded && R.IsWindowReady()
+      # GPU resources must go before the GL context does.
+      begin
+        renderer&.close
+      ensure
+        R.CloseWindow() if @loaded && R.IsWindowReady()
+      end
     end
 
     # Raised by load_texture when an image can't be loaded.

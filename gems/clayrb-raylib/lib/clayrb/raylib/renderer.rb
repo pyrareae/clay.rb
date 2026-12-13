@@ -88,6 +88,15 @@ module Clayrb
         commands.each { |cmd| draw(cmd) }
       end
 
+      # Unloads the fonts this renderer loaded from paths. Font objects passed
+      # in and raylib's default font are left alone. Call before CloseWindow
+      # (Raylib.run does); safe to call more than once.
+      def close
+        @owned_fonts.each { |f| @gl.UnloadFont(f) }
+        @owned_fonts = []
+      end
+      alias unload close
+
       private
 
       def font(id) = @fonts[id] || @fonts.first

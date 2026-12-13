@@ -93,7 +93,6 @@ module FileBrowser
       Clayrb::Raylib.load!
       R.SetTraceLogLevel(R::LOG_WARNING)
       fonts = [ENV["CLAYRB_FONT"] || find_font("sans"), find_font("monospace")].compact
-      media = nil
       Clayrb::Raylib.run(width: size[0], height: size[1], title: "clayrb file browser", fonts: fonts,
                          codepoints: CODEPOINTS, fps: ENV["CLAYRB_UNCAPPED"] ? 0 : 60,
                          background: [17, 17, 27]) do |window|
@@ -101,12 +100,14 @@ module FileBrowser
         R.SetExitKey(0) # Esc shouldn't quit a file browser
         ui = Clayrb::UI.new(width: window.width, height: window.height, measure_text: window.renderer)
         media = RaylibMedia.new
-        app = App.new(path, ui: ui, metrics: Theme::RAYLIB, media: media)
-        app.select_name(select) if select
-        loop_frames(window, app, ui, keys: keys&.dup || [], frames: frames, screenshot: screenshot, bench: bench)
+        begin
+          app = App.new(path, ui: ui, metrics: Theme::RAYLIB, media: media)
+          app.select_name(select) if select
+          loop_frames(window, app, ui, keys: keys&.dup || [], frames: frames, screenshot: screenshot, bench: bench)
+        ensure
+          media.close # textures need the GL context, which Raylib.run closes after this block
+        end
       end
-    ensure
-      media&.close
     end
 
     # Our own loop around Window#step: app-level input (keys, clicks, the
