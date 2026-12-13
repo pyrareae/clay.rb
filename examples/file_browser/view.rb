@@ -36,8 +36,8 @@ module FileBrowser
   end
 
   # Ellipsizes strings to a width using the renderer's text measurement.
-  # clay has no text-overflow handling, and clipping each cell instead would
-  # hit clay v0.14's hard limit of 10 clip/scroll elements per frame.
+  # clay has no text-overflow handling; clipping each cell would cut glyphs
+  # mid-way, so long names get a trailing (or middle) ellipsis instead.
   class Truncator
     ELLIPSIS = "\u2026"
     CACHE_LIMIT = 20_000
@@ -117,7 +117,6 @@ module FileBrowser
       m = app.metrics
       s = Styles.for(m)
       b = app.browser
-      ui = app.ui
       c.box(:toolbar, width: :grow, direction: :row, padding: [m.u / 2, m.u], gap: m.u, align_y: :center) do
         button(c, :up_button, "Up", s)
         button(c, :reload_button, "Reload", s)
@@ -126,8 +125,7 @@ module FileBrowser
           crumbs = b.breadcrumbs
           crumbs.each_with_index do |(label, _path), i|
             last = i == crumbs.size - 1
-            hover = ui.pointer_over?([:crumb, i])
-            c.box([:crumb, i], s.crumb, bg: hover ? SURFACE1 : (last ? SURFACE0 : MANTLE)) do
+            c.box([:crumb, i], s.crumb, bg: last ? SURFACE0 : MANTLE, hover: { bg: SURFACE1 }) do
               c.text label, s.text, color: last ? BLUE : TEXT
             end
             c.text "/", s.dim unless i.zero? || last
@@ -140,8 +138,7 @@ module FileBrowser
     private
 
     def button(c, id, label, s)
-      hover = @app.ui.pointer_over?(id)
-      c.box(id, hover ? s.button_active : s.button) { c.text label, s.text }
+      c.box(id, s.button, hover: s.button_active) { c.text label, s.text }
     end
   end
 
@@ -149,8 +146,7 @@ module FileBrowser
     include Theme
 
     HEADERS = [[:name, "Name"], [:size, "Size"], [:mtime, "Modified"]].freeze
-    # [name, index] ids need an Integer index, so header ids are plain symbols.
-    HEADER_IDS = { name: :header_name, size: :header_size, mtime: :header_mtime }.freeze
+    HOVER_ROW = { bg: HOVER }.freeze
 
     def initialize(app:) = @app = app
 
@@ -176,8 +172,8 @@ module FileBrowser
         HEADERS.each do |key, label|
           width = { name: :grow, size: m.size_w, mtime: m.date_w }[key]
           arrow = if listing.sort == key then listing.reverse ? " v" : " ^" else "" end
-          hover = @app.ui.pointer_over?(HEADER_IDS[key])
-          c.box(HEADER_IDS[key], s.header_cell, width: width, align_x: key == :size ? :right : :left) do
+          hover = @app.ui.pointer_over?([:header, key]) # recolors the text inside, so not hover:
+          c.box([:header, key], s.header_cell, width: width, align_x: key == :size ? :right : :left) do
             c.text "#{label}#{arrow}", s.muted, color: hover || listing.sort == key ? BLUE : SUBTEXT
           end
         end
@@ -186,15 +182,14 @@ module FileBrowser
     end
 
     # Virtualized: only rows intersecting the viewport are declared, and the
-    # clip's child_offset shifts them by the sub-row remainder. We manage the
-    # scroll offset ourselves (rather than clay's scroll containers) because
-    # clayrb has no way to *set* clay's scroll position, which keyboard
-    # navigation needs to keep the selection in view.
+    # clip's child_offset shifts them by the sub-row remainder. The scroll
+    # offset is ours (not a clay scroll container), since clay would need every
+    # row declared to size the content - thousands of elements per frame.
     def rows(c, m, s)
       b = @app.browser
       range = b.visible_range
       offset = range.first * m.row_h - b.scroll_y
-      @name_w = @app.ui.bounds(:header_name)&.dig(:width) || (m.list_min / 2)
+      @name_w = @app.ui.bounds([:header, :name])&.dig(:width) || (m.list_min / 2)
       c.box(:list_view, width: :grow, height: :grow, direction: :column,
                         clip: { vertical: true, horizontal: true, child_offset: [0, offset] }) do
         if b.listing.error
@@ -209,9 +204,7 @@ module FileBrowser
     def row(c, m, s, i)
       entry = @app.browser.entries[i]
       selected = i == @app.browser.selected
-      hover = !selected && @app.ui.pointer_over?([:row, i])
       bg = if selected then SELECTED
-           elsif hover then HOVER
            elsif i.odd? then ZEBRA
            else BASE
            end
@@ -221,10 +214,8 @@ module FileBrowser
                    elsif entry.hidden? then OVERLAY
                    else TEXT
                    end
-      # Names are ellipsized in Ruby: a clip per row would blow clay's limit of
-      # 10 clip elements per frame (see Truncator).
       name = @app.truncator.fit(entry.display_name, @name_w, :text)
-      c.box([:row, i], s.row, bg: bg) do
+      c.box([:row, i], s.row, bg: bg, hover: selected ? nil : HOVER_ROW) do
         c.box(width: m.icon_w, align_x: :center) { c.text label, s.badge, color: color }
         c.box(width: :grow) { c.text name, s.text, color: name_color, wrap: :none }
         c.box(width: m.size_w, align_x: :right) { c.text entry.size_label, s.muted, wrap: :none }
@@ -243,8 +234,7 @@ module FileBrowser
 
         top, height = thumb
         c.box(width: :grow, height: top) if top.positive?
-        hover = @app.ui.pointer_over?(:thumb)
-        c.box(:thumb, width: :grow, height: height, bg: hover ? OVERLAY : SURFACE2, radius: m.scrollbar_w / 2)
+        c.box(:thumb, width: :grow, height: height, bg: SURFACE2, radius: m.scrollbar_w / 2, hover: { bg: OVERLAY })
       end
     end
   end
@@ -302,12 +292,12 @@ module FileBrowser
       end
     end
 
-    # Clay's scroll container keeps its offset per element id, and clayrb
-    # can't reset it, so each preview gets a fresh id.
+    # A clay scroll container; App#preview scrolls it back to the top when
+    # the previewed file changes.
     def text(c, m, s, preview)
       lines = preview.lines
-      c.box([:text_view, @app.preview_serial], width: :grow, height: :grow, direction: :row, gap: m.u,
-                                               bg: MANTLE, radius: m.radius, padding: m.u / 2, scroll: true) do
+      c.box(:text_view, width: :grow, height: :grow, direction: :row, gap: m.u,
+                        bg: MANTLE, radius: m.radius, padding: m.u / 2, scroll: true) do
         c.box(direction: :column, width: m.line_no_w, align_x: :right) do
           lines.each_index { |i| c.text (i + 1).to_s, s.mono_muted }
         end

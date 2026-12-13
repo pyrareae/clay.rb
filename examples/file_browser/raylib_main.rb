@@ -67,7 +67,6 @@ module FileBrowser
 
   module RaylibMain
     R = ::Raylib
-    FONT_LOAD_SIZE = 32
 
     KEYS = {
       R::KEY_UP => :up, R::KEY_DOWN => :down, R::KEY_PAGE_UP => :page_up, R::KEY_PAGE_DOWN => :page_down,
@@ -75,11 +74,9 @@ module FileBrowser
       R::KEY_BACKSPACE => :backspace, R::KEY_LEFT => :left, R::KEY_RIGHT => :right, R::KEY_F5 => :reload
     }.freeze
 
-    # Glyphs to rasterize: ASCII, Latin-1 + Latin Extended-A (accented file
-    # names), general punctuation (the ellipsis), arrows and a few shapes.
-    # Clayrb::Raylib::Renderer only loads ASCII (LoadFontEx with no codepoint
-    # list), so we load fonts ourselves and pass Font objects in.
-    CODEPOINTS = [*32..126, *160..383, *0x2010..0x2027, *0x2190..0x2193, *0x25B2..0x25BC].freeze
+    # The renderer's default glyphs (Latin, punctuation incl. the ellipsis,
+    # arrows) plus the triangles used as sort markers.
+    CODEPOINTS = Clayrb::Raylib::Renderer::DEFAULT_CODEPOINTS + [*0x25B2..0x25BC]
 
     module_function
 
@@ -90,69 +87,54 @@ module FileBrowser
       nil
     end
 
-    def load_font(path, size)
-      return R.GetFontDefault if path.nil?
-
-      cps = FFI::MemoryPointer.new(:int, CODEPOINTS.size)
-      cps.write_array_of_int(CODEPOINTS)
-      font = R.LoadFontEx(path, size, cps, CODEPOINTS.size)
-      R.SetTextureFilter(font.texture, R::TEXTURE_FILTER_BILINEAR)
-      font
-    end
-
     def clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     def run(path, size: [1280, 800], select: nil, frames: nil, screenshot: nil, keys: nil, bench: false)
       Clayrb::Raylib.load!
       R.SetTraceLogLevel(R::LOG_WARNING)
-      R.SetConfigFlags(R::FLAG_MSAA_4X_HINT | R::FLAG_WINDOW_RESIZABLE | R::FLAG_WINDOW_HIGHDPI)
-      R.InitWindow(size[0], size[1], "clayrb file browser")
-      R.SetWindowMinSize(760, 480)
-      R.SetTargetFPS(ENV["CLAYRB_UNCAPPED"] ? 0 : 60)
-      R.SetExitKey(0) # Esc shouldn't quit a file browser
+      fonts = [ENV["CLAYRB_FONT"] || find_font("sans"), find_font("monospace")].compact
+      media = nil
+      Clayrb::Raylib.run(width: size[0], height: size[1], title: "clayrb file browser", fonts: fonts,
+                         codepoints: CODEPOINTS, fps: ENV["CLAYRB_UNCAPPED"] ? 0 : 60,
+                         background: [17, 17, 27]) do |window|
+        R.SetWindowMinSize(760, 480)
+        R.SetExitKey(0) # Esc shouldn't quit a file browser
+        ui = Clayrb::UI.new(width: window.width, height: window.height, measure_text: window.renderer)
+        media = RaylibMedia.new
+        app = App.new(path, ui: ui, metrics: Theme::RAYLIB, media: media)
+        app.select_name(select) if select
+        loop_frames(window, app, ui, keys: keys&.dup || [], frames: frames, screenshot: screenshot, bench: bench)
+      end
+    ensure
+      media&.close
+    end
 
-      scale = R.GetWindowScaleDPI().x
-      load_size = (FONT_LOAD_SIZE * scale).ceil
-      fonts = [load_font(ENV["CLAYRB_FONT"] || find_font("sans"), load_size),
-               load_font(find_font("monospace"), load_size)]
-      renderer = Clayrb::Raylib::Renderer.new(fonts: fonts, scale: scale)
-      ui = Clayrb::UI.new(width: R.GetScreenWidth(), height: R.GetScreenHeight(), measure_text: renderer)
-      media = RaylibMedia.new
-      app = App.new(path, ui: ui, metrics: Theme::RAYLIB, media: media)
-      app.select_name(select) if select
-      keys = keys&.dup || []
+    # Our own loop around Window#step: app-level input (keys, clicks, the
+    # virtualized list's wheel) runs before the frame, with clay's pointer
+    # state fed first so hover/click tests see this frame's mouse position.
+    def loop_frames(window, app, ui, keys:, frames:, screenshot:, bench:)
       samples = []
       last_frame = clock
-
-      until R.WindowShouldClose()
+      while window.open?
         t0 = clock
-        ui.resize(R.GetScreenWidth(), R.GetScreenHeight())
         input(app, ui, keys)
-        t1 = clock
-        commands = app.layout
-        t2 = clock
-        R.BeginDrawing()
-        R.ClearBackground(R::Color.from_u8(17, 17, 27, 255))
-        renderer.render(commands)
-        t3 = clock # before EndDrawing: that's where vsync waits
-        R.EndDrawing()
+        input_ms = (clock - t0) * 1000
+        last = frames && app.stats.frames + 1 >= frames
+        window.screenshot(screenshot) if last && screenshot
+
+        app.before_layout
+        frame = window.step(ui, input: false) { |c| app.render(c) }
+        app.after_layout
+
         now = clock
-        sample = { input_ms: (t1 - t0) * 1000, layout_ms: (t2 - t1) * 1000, render_ms: (t3 - t2) * 1000,
-                   frame_ms: (now - last_frame) * 1000, commands: commands.size }
+        sample = { input_ms: input_ms, layout_ms: frame.layout_ms, render_ms: frame.render_ms,
+                   frame_ms: (now - last_frame) * 1000, commands: frame.commands }
         last_frame = now
         samples << sample if bench
         app.stats.record(**sample)
-
-        next unless frames && app.stats.frames >= frames
-
-        save_screenshot(screenshot) if screenshot
-        break
+        break if last
       end
       report(samples, app) if bench
-    ensure
-      media&.close
-      fonts&.each { |f| R.UnloadFont(f) unless f.texture.id == R.GetFontDefault.texture.id }
-      R.CloseWindow() if R.respond_to?(:IsWindowReady) && R.IsWindowReady()
     end
 
     def input(app, ui, scripted)
@@ -178,14 +160,6 @@ module FileBrowser
       while (cp = R.GetCharPressed()).positive?
         app.type_char([cp].pack("U")) unless ctrl || alt
       end
-    end
-
-    # raylib's TakeScreenshot keeps only the basename and writes into the
-    # working directory *at InitWindow time*, so read the pixels ourselves.
-    def save_screenshot(path)
-      img = R.LoadImageFromScreen()
-      R.ExportImage(img, path)
-      R.UnloadImage(img)
     end
 
     def report(samples, app)

@@ -41,7 +41,7 @@ module FileBrowser
     SETTLE_S = 0.08 # don't decode images while the selection is flying past
     WHEEL_ROWS = 3
 
-    attr_reader :browser, :metrics, :stats, :ui, :media, :preview_serial, :truncator
+    attr_reader :browser, :metrics, :stats, :ui, :media, :truncator
 
     def initialize(path, ui:, metrics:, media:, settle: SETTLE_S,
                    clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
@@ -53,7 +53,6 @@ module FileBrowser
       @stats = Stats.new
       @browser = Browser.new(path, row_height: metrics.row_h, view_height: ui.height)
       @preview = nil
-      @preview_serial = 0
       @last_click = nil
       @typeahead = +""
       @typeahead_at = 0
@@ -72,10 +71,21 @@ module FileBrowser
 
     # Builds the frame. Returns render commands.
     def layout
-      track_selection
-      commands = @ui.layout { |c| c.render View, app: self }
+      before_layout
+      commands = @ui.layout { |c| render(c) }
       after_layout
       commands
+    end
+
+    # The pieces of #layout, for frame loops that call ui.layout themselves
+    # (e.g. Clayrb::Raylib::Window#step).
+    def before_layout = track_selection
+    def render(c) = c.render(View, app: self)
+
+    # Viewport height comes from the previous frame's layout.
+    def after_layout
+      box = @ui.bounds(:list_view)
+      @browser.view_height = box[:height] if box && box[:height].positive?
     end
 
     def selected_entry = @browser.selected_entry
@@ -86,7 +96,7 @@ module FileBrowser
       return nil unless entry
       return @preview if @preview && @preview.entry.equal?(entry)
 
-      @preview_serial += 1
+      @ui.scroll_to(:text_view, x: 0, y: 0) # new file: start at the top
       @preview = Preview.for(entry)
     end
 
@@ -195,12 +205,6 @@ module FileBrowser
       @selection_changed_at = now
     end
 
-    # Viewport height comes from the previous frame's layout.
-    def after_layout
-      box = @ui.bounds(:list_view)
-      @browser.view_height = box[:height] if box && box[:height].positive?
-    end
-
     def click(_x, y)
       ui = @ui
       if ui.pointer_over?(:up_button) then go(:parent)
@@ -208,7 +212,7 @@ module FileBrowser
       elsif ui.pointer_over?(:reload_button) then go(:reload)
       elsif (crumb = @browser.breadcrumbs.each_index.find { |i| ui.pointer_over?([:crumb, i]) })
         go(@browser.breadcrumbs[crumb][1])
-      elsif (col = Listing::SORT_KEYS.find { |k| ui.pointer_over?(FileList::HEADER_IDS[k]) })
+      elsif (col = Listing::SORT_KEYS.find { |k| ui.pointer_over?([:header, k]) })
         @browser.sort_by!(col)
       elsif ui.pointer_over?(:thumb)
         @drag = { start_y: y, start_scroll: @browser.scroll_y }

@@ -3,8 +3,8 @@
 module FileBrowser
   # Palette (Catppuccin Mocha, like the dashboard demo) and per-renderer metrics.
   module Theme
-    # Colors are pre-coerced: Clayrb::Color.coerce re-parses hex strings on
-    # every use, which made per-row bg:/color: overrides ~2.5x slower.
+    # Colors are pre-coerced once (cheapest form for per-row bg:/color:
+    # overrides, though clayrb also caches parsed hex strings).
     BASE = Clayrb::Color["#1e1e2e"]
     MANTLE = Clayrb::Color["#181825"]
     CRUST = Clayrb::Color["#11111b"]

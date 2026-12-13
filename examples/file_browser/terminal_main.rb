@@ -59,8 +59,6 @@ module FileBrowser
               renderer.height = rows
             end
             t0 = clock
-            # Also purges clay's stale scroll/clip slots (see App#layout).
-            ui.scroll(0, 0, dt: 0.016)
             commands = app.layout
             t1 = clock
             frame = renderer.to_ansi(commands)

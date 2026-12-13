@@ -331,10 +331,7 @@ class FileBrowserLayoutTest < Minitest::Test
     remove_fixture(@dir)
   end
 
-  def frame
-    @ui.scroll(0, 0, dt: 0.016)
-    @app.layout
-  end
+  def frame = @app.layout
 
   def screen
     frame
@@ -411,7 +408,7 @@ class FileBrowserLayoutTest < Minitest::Test
     crumbs = @app.browser.breadcrumbs
     click([:crumb, crumbs.size - 2])
     assert_equal @dir, @app.browser.path
-    click(:header_size)
+    click([:header, :size])
     assert_equal :size, @app.browser.listing.sort
     assert_includes screen, "Size ^"
     click(:hidden_button)
@@ -486,8 +483,9 @@ class FileBrowserLayoutTest < Minitest::Test
     assert_equal "locked", @app.selected_entry.name
   end
 
-  # Regression: every clip element takes one of clay v0.14's 10 scroll slots,
-  # and preview ids change per file. Many frames of switching must not error.
+  # Regression: clay v0.14 had room for only 10 clip/scroll elements and only
+  # freed stale ones on scroll input (now patched / automatic in clayrb-core).
+  # Many frames of switching previews must not error.
   def test_switching_previews_for_many_frames_stays_within_clay_limits
     40.times do |i|
       @app.key(i.even? ? :end : :home)
@@ -495,6 +493,22 @@ class FileBrowserLayoutTest < Minitest::Test
       frame
     end
     assert_empty @ui.context.errors
+  end
+
+  def test_text_preview_scroll_resets_when_the_file_changes
+    # Two long files: switching to a short one would let clay clamp the
+    # position back to 0 by itself.
+    %w[long.txt long2.txt].each { |n| File.write(File.join(@dir, n), (1..200).map { |i| "line #{i}" }.join("\n")) }
+    @app.go(:reload)
+    @app.select_name("long.txt")
+    frame
+    frame
+    assert @ui.scroll_to(:text_view, y: -30)
+    frame
+    assert_equal(-30.0, @ui.scroll_position(:text_view)[:y])
+    @app.select_name("long2.txt")
+    frame
+    assert_equal 0.0, @ui.scroll_position(:text_view)[:y]
   end
 
   def test_terminal_input_parsing
