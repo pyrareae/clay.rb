@@ -238,6 +238,12 @@ module Clayrb
       # @note C: `void Clay_SetPointerState(Clay_Vector2 position, bool pointerDown)`
       def self.set_pointer_state(position, pointer_down); end
 
+      # Sets a scroll container's scroll position, e.g. to keep a selection in view or reset scrolling. Takes effect from the next layout (read it back with {get_scroll_offset} inside the element, or {get_scroll_container_data}). clay clamps it to the content on the next scroll update.
+      # @param element_id [Hash, Structs::ElementId] id of a clip/scroll element from the last layout
+      # @param position [Hash, Structs::Vector2, Array] new scroll position; content offsets are negative (`[0, -40]` = scrolled 40 down)
+      # @return [Boolean] false if no scroll container with that id exists
+      def self.set_scroll_position(element_id, position); end
+
       # Updates the state of Clay's internal scroll data, updating scroll content positions if scrollDelta is non zero, and progressing momentum scrolling.
       # - enableDragScrolling when set to true will enable mobile device like "touch drag" scroll of scroll containers, including momentum scrolling after the touch has ended.
       # - scrollDelta is the amount to scroll this frame on each axis in pixels.

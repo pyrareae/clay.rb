@@ -119,6 +119,9 @@ Tips:
   `Raw.configure_open_element_with(decl, overrides)`,
   `Raw.open_text_element(text, config, overrides)`).
 - Element ids are hashed once and cached per UI.
+- The vendored clay.h carries small patches (see
+  `gems/clayrb-core/ext/clayrb_core/vendor/patches/`), currently lifting
+  v0.14's limit of 10 clip/scroll elements per frame.
 - clay v0.14 doesn't cull off-screen *background rectangles* (text and
   borders are culled), so long lists of backgrounds still emit commands.
   Upstream `main` has reworked this code.

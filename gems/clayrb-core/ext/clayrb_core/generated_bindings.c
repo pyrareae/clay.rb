@@ -1890,6 +1890,7 @@ static VALUE clayrb_fn_update_scroll_containers(VALUE self, VALUE a0, VALUE a1, 
     memset(&p2, 0, sizeof(p2));
     p2 = (float)NUM2DBL(a2);
     Clay_UpdateScrollContainers(p0, p1, p2);
+    clayrb_after_scroll_update();
     clayrb_after_call();
     return Qnil;
 }

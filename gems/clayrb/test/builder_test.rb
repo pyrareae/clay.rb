@@ -125,6 +125,23 @@ class BuilderTest < Minitest::Test
     assert_equal :scissor_start, cmds.first[:command_type]
   end
 
+  # Issue (file browser): no DSL way to set or read a scroll position.
+  def test_scroll_to_and_scroll_position
+    content = proc do |c|
+      c.box(:list, width: 10, height: 3, direction: :column, scroll: :vertical) do
+        10.times { |i| c.text "row #{i}" }
+      end
+    end
+    @ui.layout(&content)
+    assert @ui.scroll_to(:list, y: -2)
+    assert_equal({ x: 0.0, y: -2.0 }, @ui.scroll_position(:list))
+    cmds = @ui.layout(&content)
+    row2 = cmds.find { |x| x[:command_type] == :text && x[:render_data][:text][:string_contents] == "row 2" }
+    assert_equal 0.0, row2[:bounding_box][:y]
+    assert_nil @ui.scroll_position(:missing)
+    refute @ui.scroll_to(:missing, y: 0)
+  end
+
   def test_hover
     frame = proc do |c|
       c.box(:btn, width: 5, height: 2) { c.text(c.hovered? ? "on" : "off") }

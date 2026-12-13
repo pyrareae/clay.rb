@@ -49,6 +49,9 @@ module ClayrbGen
     # ^ The two SetMax* functions mutate capacity without reallocating the
     #   arena, so they are only exposed as Context.new options.
 
+    # Note: Clay_UpdateScrollContainers is bound generically; its AFTER hook
+    # records that the app fed scroll input this frame (see begin_layout).
+
     # Functions safe to call with no clay context initialized.
     CONTEXT_FREE = %w[Clay_MinMemorySize].freeze
 
@@ -73,7 +76,8 @@ module ClayrbGen
     AFTER = {
       "Clay__OpenElement" => "clayrb_after_open_element();",
       "Clay__ConfigureOpenElement" => "clayrb_after_configure();",
-      "Clay__CloseElement" => "clayrb_after_close_element();"
+      "Clay__CloseElement" => "clayrb_after_close_element();",
+      "Clay_UpdateScrollContainers" => "clayrb_after_scroll_update();"
     }.freeze
 
     # How to pick the active member of a union when converting C -> Ruby.
@@ -183,6 +187,16 @@ module ClayrbGen
         doc: "Registers a hover callback for the element currently being declared (call it after " \
              "configuring the element). clay invokes it during the next {set_pointer_state} while the " \
              "pointer is over the element; an exception it raises is re-raised from that call."
+      },
+      "set_scroll_position" => {
+        params: [
+          { name: "element_id", types: "Hash, Structs::ElementId", desc: "id of a clip/scroll element from the last layout" },
+          { name: "position", types: "Hash, Structs::Vector2, Array", desc: "new scroll position; content offsets are negative (`[0, -40]` = scrolled 40 down)" }
+        ],
+        returns: ["Boolean", "false if no scroll container with that id exists"],
+        doc: "Sets a scroll container's scroll position, e.g. to keep a selection in view or reset scrolling. " \
+             "Takes effect from the next layout (read it back with {get_scroll_offset} inside the element, " \
+             "or {get_scroll_container_data}). clay clamps it to the content on the next scroll update."
       },
       "get_pointer_over_ids" => {
         c: "Clay_GetPointerOverIds", params: [],

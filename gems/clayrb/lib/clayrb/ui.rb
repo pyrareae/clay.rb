@@ -67,6 +67,29 @@ module Clayrb
 
     def pointer_over?(id) = with_context { Raw.pointer_over(element_id(id)) }
 
+    # Scroll position of a scroll container from the last frame, e.g.
+    # `{x: 0.0, y: -40.0}` (content offsets are negative), or nil if there's no
+    # scroll container with that id.
+    # @param id [Symbol, String, Array] element id, as given to `box`
+    # @return [Hash, nil]
+    def scroll_position(id)
+      data = with_context { Raw.get_scroll_container_data(element_id(id)) }
+      data[:found] ? data[:scroll_position] : nil
+    end
+
+    # Moves a scroll container (an element declared with `scroll:`). Omitted
+    # axes keep their current position. Takes effect on the next #layout.
+    # @example Keep row 12 in view (rows 1 unit tall)
+    #   ui.scroll_to(:list, y: -12)
+    # @param id [Symbol, String, Array] element id, as given to `box`
+    # @param x [Numeric, nil] new horizontal position (<= 0)
+    # @param y [Numeric, nil] new vertical position (<= 0)
+    # @return [Boolean] false if there's no scroll container with that id
+    def scroll_to(id, x: nil, y: nil)
+      current = scroll_position(id) or return false
+      with_context { Raw.set_scroll_position(element_id(id), [x || current[:x], y || current[:y]]) }
+    end
+
     def debug=(on)
       with_context { Raw.set_debug_mode_enabled(on) }
     end

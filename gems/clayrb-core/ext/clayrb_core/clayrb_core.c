@@ -101,7 +101,12 @@ typedef struct {
     VALUE frame_objects;     /* Array: Ruby objects referenced through void* */
     VALUE errors;            /* Array of Hashes (:type, :message) since begin_layout */
     VALUE pending_exception; /* raised by a callback, re-raised later */
-    clayrb_scratch scratch;
+    /* Two string arenas, alternating per frame. clay keeps pointers to the
+     * previous frame's strings (pointer-over ids, hash map entries), so the
+     * arena from frame N is only reset at the start of frame N+2. */
+    clayrb_scratch scratch[2];
+    int scratch_index;
+    int scroll_updated;      /* update_scroll_containers called since last begin_layout */
     unsigned long generation; /* bumped by begin_layout */
     int in_layout;
     int depth;               /* user elements currently open */
@@ -136,7 +141,8 @@ static void context_free(void *p) {
         free(ctx->memory);
         rb_gc_adjust_memory_usage(-(ssize_t)ctx->memory_size);
     }
-    scratch_free(&ctx->scratch);
+    scratch_free(&ctx->scratch[0]);
+    scratch_free(&ctx->scratch[1]);
     xfree(ctx);
 }
 
@@ -400,6 +406,8 @@ void clayrb_before_close_element(void) {
 
 void clayrb_after_close_element(void) { clayrb_current->depth--; }
 
+void clayrb_after_scroll_update(void) { clayrb_current->scroll_updated = 1; }
+
 /* ------------------------------------------------------------------------ */
 /* Ownership for precompiled structs                                        */
 /* ------------------------------------------------------------------------ */
@@ -447,7 +455,7 @@ Clay_String clayrb_string_from_ruby(VALUE v) {
         buf = owner_alloc(clayrb_alloc_owner, (size_t)len);
     } else {
         clayrb_require_context();
-        buf = scratch_alloc(&clayrb_current->scratch, (size_t)len);
+        buf = scratch_alloc(&clayrb_current->scratch[clayrb_current->scratch_index], (size_t)len);
     }
     memcpy(buf, RSTRING_PTR(v), (size_t)len);
     Clay_String s = { false, (int32_t)len, buf };
@@ -732,8 +740,18 @@ static VALUE raw_begin_layout(VALUE self) {
     clayrb_require_context();
     clayrb_context *ctx = clayrb_current;
     if (ctx->in_layout) rb_raise(eLayoutStateError, "begin_layout called twice without end_layout");
+    /* clay only frees entries of clip/scroll elements that disappeared inside
+     * Clay_UpdateScrollContainers. If the app didn't call it this frame (no
+     * scroll input, e.g. terminal apps), do it with no input so stale entries
+     * don't pile up. */
+    if (ctx->generation > 0 && !ctx->scroll_updated) {
+        Clay_Vector2 none = { 0, 0 };
+        Clay_UpdateScrollContainers(false, none, 0);
+    }
+    ctx->scroll_updated = 0;
     ctx->generation++;
-    scratch_reset(&ctx->scratch);
+    ctx->scratch_index ^= 1;
+    scratch_reset(&ctx->scratch[ctx->scratch_index]);
     rb_ary_clear(ctx->frame_objects);
     rb_ary_clear(ctx->errors);
     ctx->pending_exception = Qnil;
@@ -826,6 +844,21 @@ static VALUE raw_on_hover(int argc, VALUE *argv, VALUE self) {
     return Qnil;
 }
 
+/* set_scroll_position(element_id, position) -> true/false
+ * Writes a scroll container's position (clay hands out a pointer to it). */
+static VALUE raw_set_scroll_position(VALUE self, VALUE id, VALUE position) {
+    clayrb_require_context();
+    Clay_ElementId eid;
+    memset(&eid, 0, sizeof(eid));
+    clayrb_from_ruby_Clay_ElementId(id, &eid);
+    Clay_Vector2 pos = { 0, 0 };
+    clayrb_from_ruby_Clay_Vector2(position, &pos);
+    Clay_ScrollContainerData data = Clay_GetScrollContainerData(eid);
+    if (!data.found || !data.scrollPosition) return Qfalse;
+    *data.scrollPosition = pos;
+    return Qtrue;
+}
+
 static VALUE raw_get_pointer_over_ids(VALUE self) {
     clayrb_require_context();
     Clay_ElementIdArray ids = Clay_GetPointerOverIds();
@@ -887,6 +920,7 @@ RUBY_FUNC_EXPORTED void Init_clayrb_core(void) {
     rb_define_module_function(mRaw, "configure_open_element_with", raw_configure_open_element_with, 2);
     rb_define_module_function(mRaw, "on_hover", raw_on_hover, -1);
     rb_define_module_function(mRaw, "get_pointer_over_ids", raw_get_pointer_over_ids, 0);
+    rb_define_module_function(mRaw, "set_scroll_position", raw_set_scroll_position, 2);
 
     clayrb_generated_init(mCore, mRaw);
 

@@ -15,19 +15,34 @@ module Clayrb
     class Renderer
       R = ::Raylib
       MEASURE_CACHE_LIMIT = 20_000
+
+      # Glyphs rasterized for loaded fonts unless `codepoints:` says otherwise:
+      # ASCII, Latin-1 Supplement, Latin Extended-A, common punctuation
+      # (dashes, quotes, ellipsis, bullets), currency, arrows, and U+FFFD.
+      # raylib's own default is ASCII only, which renders "é" or "…" as "?".
+      DEFAULT_CODEPOINTS = [
+        *0x20..0x7E, *0xA0..0xFF, *0x100..0x17F,
+        *0x2010..0x2027, *0x2030..0x203A, 0x20AC, 0x2122, *0x2190..0x2193, 0xFFFD
+      ].freeze
       CORNER_SEGMENTS = 10
 
-      attr_reader :fonts, :scale
+      attr_reader :fonts, :scale, :codepoints
 
       # @param fonts [Array<String, R::Font>] index = clay font_id. Strings are
       #   loaded as TTF/OTF paths (and re-rasterized when the scale changes).
       #   Defaults to raylib's built-in font.
       # @param font_load_size [Integer] rasterization size, in logical pixels
+      # @param codepoints [Array<Integer, String>, Range, String, nil] glyphs to
+      #   rasterize for path fonts, e.g. `"日本語"`, `0x3040..0x30FF`, or
+      #   `DEFAULT_CODEPOINTS + "日本語".codepoints`. Defaults to {DEFAULT_CODEPOINTS}.
       # @param scale [Float] display scale (HiDPI); see #scale=
       # @param on_custom [#call] (command) for CUSTOM render commands
       # @param backend [Module] receiver for raylib function calls (tests pass a recorder)
-      def initialize(fonts: [], font_load_size: 48, scale: 1.0, on_custom: nil, backend: ::Raylib)
+      def initialize(fonts: [], font_load_size: 48, codepoints: nil, scale: 1.0, on_custom: nil, backend: ::Raylib)
         @gl = backend
+        @codepoints = normalize_codepoints(codepoints || DEFAULT_CODEPOINTS)
+        # Kept for the renderer's lifetime: LoadFontEx reads it on every (re)load.
+        @codepoints_ptr = FFI::MemoryPointer.new(:int, @codepoints.size).write_array_of_int(@codepoints)
         @font_sources = fonts.dup.freeze
         @font_load_size = font_load_size
         @scale = scale.to_f
@@ -95,10 +110,23 @@ module Clayrb
         @measure_cache.clear
       end
 
+      def normalize_codepoints(spec)
+        list = case spec
+               when String then spec.codepoints
+               when Range then spec.to_a
+               when Array then spec.flat_map { |c| c.is_a?(String) ? c.codepoints : Integer(c) }
+               else raise ArgumentError, "codepoints: expected a String, Range or Array, got #{spec.class}"
+               end
+        list = list.uniq.sort
+        raise ArgumentError, "codepoints: empty" if list.empty?
+
+        list.freeze
+      end
+
       def load_font(path, size)
         raise ArgumentError, "font not found: #{path}" unless File.exist?(path)
 
-        f = @gl.LoadFontEx(path, size, nil, 0)
+        f = @gl.LoadFontEx(path, size, @codepoints_ptr, @codepoints.size)
         @gl.SetTextureFilter(f.texture, R::TEXTURE_FILTER_BILINEAR)
         f
       end

@@ -48,6 +48,46 @@ class HiDPITest < Minitest::Test
   end
 end
 
+# Issue (file browser): fonts were loaded with raylib's default glyph set
+# (ASCII 32..126), so accented names and "…" rendered as "?".
+class FontGlyphsTest < Minitest::Test
+  def setup
+    @gl = RecordingBackend.new
+    @font = Tempfile.create(["font", ".ttf"]).tap(&:close).path
+  end
+
+  def teardown = File.delete(@font)
+
+  def loaded_codepoints
+    _, _, _, ptr, count = @gl.calls.reverse.find { |c| c[0] == :LoadFontEx }
+    return nil if ptr.nil?
+
+    ptr.read_array_of_int(count)
+  end
+
+  def test_default_glyphs_cover_latin_and_common_punctuation
+    Clayrb::Raylib::Renderer.new(fonts: [@font], backend: @gl)
+    cps = loaded_codepoints
+    refute_nil cps, "expected an explicit codepoint list"
+    ["A", "é", "ß", "Ł", "…", "–", "“", "€"].each do |ch|
+      assert_includes cps, ch.ord, "missing #{ch}"
+    end
+  end
+
+  def test_custom_codepoints_and_extra_text
+    Clayrb::Raylib::Renderer.new(fonts: [@font], backend: @gl, codepoints: "日本語abc")
+    cps = loaded_codepoints
+    assert_includes cps, "日".ord
+    assert_includes cps, "a".ord
+  end
+
+  def test_codepoints_survive_rescale
+    r = Clayrb::Raylib::Renderer.new(fonts: [@font], backend: @gl, codepoints: 0x41..0x5A)
+    r.update_scale(2.0)
+    assert_equal (0x41..0x5A).to_a, loaded_codepoints
+  end
+end
+
 class LibraryPathTest < Minitest::Test
   def with_env(value)
     old = ENV["CLAYRB_RAYLIB_LIB"]

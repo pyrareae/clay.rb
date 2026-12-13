@@ -35,6 +35,7 @@ void clayrb_before_configure(void);
 void clayrb_after_configure(void);
 void clayrb_before_close_element(void);
 void clayrb_after_close_element(void);
+void clayrb_after_scroll_update(void);
 
 NORETURN(void clayrb_raise_type(VALUE v, const char *type));
 NORETURN(void clayrb_raise_unknown_keys(VALUE hash, const char *type, const char *allowed));
