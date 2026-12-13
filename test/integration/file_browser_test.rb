@@ -515,6 +515,52 @@ class FileBrowserLayoutTest < Minitest::Test
     assert_operator @app.browser.scroll_y, :>, 20
   end
 
+  # Starts a thumb drag over 300 files; returns the press point.
+  def start_thumb_drag
+    300.times { |i| File.write(File.join(@dir, format("f%03d", i)), "") }
+    @app.key(:reload)
+    frame
+    frame
+    thumb = @ui.bounds(:thumb)
+    x = thumb[:x] + 0.5
+    y = thumb[:y] + 0.5
+    @ui.pointer(x, y, down: true)
+    @app.pointer(x, y, pressed: true)
+    [x, y]
+  end
+
+  def drag_after_change(x, y)
+    frame
+    @ui.pointer(x, y + 3, down: true)
+    @app.pointer(x, y + 3)
+    @app.pointer(x, y + 6)
+    @ui.pointer(x, y + 6, down: false)
+    @app.pointer(x, y + 6, released: true)
+    b = @app.browser
+    assert_operator b.scroll_y, :>=, 0
+    assert_operator b.scroll_y, :<=, b.max_scroll
+  end
+
+  def test_scrollbar_drag_survives_reload_that_shrinks_list
+    x, y = start_thumb_drag
+    300.times { |i| File.delete(File.join(@dir, format("f%03d", i))) }
+    @app.key(:reload)
+    drag_after_change(x, y)
+    assert_nil @app.thumb
+    assert_in_delta 0, @app.browser.scroll_y
+  end
+
+  def test_scrollbar_drag_ends_when_navigating_away
+    x, y = start_thumb_drag
+    @app.go(File.join(@dir, "alpha"))
+    drag_after_change(x, y)
+    assert_in_delta 0, @app.browser.scroll_y
+    @app.go(:parent) # back to the long listing: the old drag must not resume
+    frame
+    @app.pointer(x, y + 10)
+    assert_in_delta 0, @app.browser.scroll_y
+  end
+
   def test_names_that_are_not_valid_utf8_render_scrubbed
     weird = make_weird_names(File.join(@dir, "weird").tap { |d| Dir.mkdir(d) })
     @app.go(weird)

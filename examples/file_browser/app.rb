@@ -159,7 +159,8 @@ module FileBrowser
     # `pressed`/`released` are edge events this frame; `down` is the level.
     def pointer(x, y, pressed: false, released: false)
       if @drag
-        drag_to(y)
+        @drag = nil unless drag_live?
+        drag_to(y) if @drag
         @drag = nil if released
         return
       end
@@ -215,7 +216,7 @@ module FileBrowser
       elsif (col = Listing::SORT_KEYS.find { |k| ui.pointer_over?([:header, k]) })
         @browser.sort_by!(col)
       elsif ui.pointer_over?(:thumb)
-        @drag = { start_y: y, start_scroll: @browser.scroll_y }
+        @drag = { start_y: y, start_scroll: @browser.scroll_y, listing: @browser.listing, size: @browser.size }
       elsif ui.pointer_over?(:scrollbar)
         box = ui.bounds(:thumb)
         @browser.scroll_by(box && y < box[:y] ? -@browser.view_height : @browser.view_height)
@@ -236,11 +237,18 @@ module FileBrowser
       end
     end
 
+    # A drag ends when the listing it started on is replaced (navigate,
+    # reload) or changes length (toggle hidden), or when everything fits.
+    def drag_live?
+      b = @browser
+      @drag[:listing].equal?(b.listing) && @drag[:size] == b.size && !thumb.nil?
+    end
+
     def drag_to(y)
       b = @browser
-      top, height = thumb
+      _top, height = thumb
       free = b.view_height - height
-      return if free <= 0 || top.nil?
+      return if free <= 0
 
       target = @drag[:start_scroll] + (y - @drag[:start_y]) * b.max_scroll / free
       b.scroll_by(target - b.scroll_y)
