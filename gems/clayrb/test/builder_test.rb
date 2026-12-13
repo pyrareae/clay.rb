@@ -239,6 +239,53 @@ class BuilderTest < Minitest::Test
     assert_equal 1, cmds.size
   end
 
+  # Issue: floating: { parent: :sidebar } raised a TypeError - only Integer
+  # and { id: } parents worked, not the ids box() takes.
+  def test_floating_parent_accepts_any_element_id
+    tip = { width: 3, height: 1, floating: { to: :element, offset: [1, 1] } }
+    parents = {
+      sym: :sidebar, str: "sidebar", idx: [:row, 2], struct: @ui.element_id(:sidebar),
+      int: @ui.element_id(:sidebar).to_h[:id], hash: { id: @ui.element_id([:row, 2]).to_h[:id] }
+    }
+    @ui.layout do |c|
+      c.box(:root, width: :grow, height: :grow, direction: :row) do
+        c.box(:sidebar, width: 10, height: :grow)
+        c.box(:main, width: :grow, direction: :column) do
+          3.times { |i| c.box([:row, i], height: 2, width: :grow) }
+        end
+        parents.each do |name, parent|
+          c.box([:tip, name], **tip, floating: tip[:floating].merge(parent: parent))
+        end
+        c.box(:styled, { **tip, floating: tip[:floating].merge(parent: :sidebar) })
+        c.box(:tip_style, Clayrb::Style.new(**tip, floating: tip[:floating].merge(parent: @ui.element_id([:row, 2]))))
+      end
+    end
+    sidebar = @ui.bounds(:sidebar)
+    row = @ui.bounds([:row, 2])
+    assert_equal({ x: 10.0, y: 4.0, width: 30.0, height: 2.0 }, row)
+    at = ->(b) { [b[:x] + 1, b[:y] + 1] }
+    %i[sym str struct int].each { |n| assert_equal at[sidebar], @ui.bounds([:tip, n]).values_at(:x, :y), n.to_s }
+    %i[idx hash].each { |n| assert_equal at[row], @ui.bounds([:tip, n]).values_at(:x, :y), n.to_s }
+    assert_equal at[sidebar], @ui.bounds(:styled).values_at(:x, :y)
+    assert_equal at[row], @ui.bounds(:tip_style).values_at(:x, :y)
+  end
+
+  def test_floating_parent_in_hover_overrides
+    frame = proc do |c|
+      c.box(:root, width: :grow, height: :grow, direction: :row) do
+        c.box([:row, 0], width: 5, height: 2) # clay needs the parent declared first
+        c.box(:main, width: :grow, height: :grow) do
+          c.box(:tip, width: 3, height: 1, hover: { floating: { to: :element, parent: [:row, 0], offset: [2, 3] } })
+        end
+      end
+    end
+    @ui.layout(&frame)
+    @ui.pointer(*@ui.bounds(:tip).values_at(:x, :y))
+    @ui.layout(&frame)
+    row = @ui.bounds([:row, 0])
+    assert_equal [row[:x] + 2, row[:y] + 3], @ui.bounds(:tip).values_at(:x, :y)
+  end
+
   def test_hover
     frame = proc do |c|
       c.box(:btn, width: 5, height: 2) { c.text(c.hovered? ? "on" : "off") }

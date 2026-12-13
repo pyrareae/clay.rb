@@ -25,8 +25,11 @@ module Clayrb
 
     module_function
 
+    # @param resolve_id [#call, nil] turns a named id (Symbol/String/Array) into
+    #   its Integer clay id, for `floating: { parent: }`. The Builder supplies
+    #   one; without it (e.g. Style.new) only Integer/Hash/ElementId parents work.
     # @return [Hash] a Clay_ElementDeclaration hash (without :id)
-    def element(opts)
+    def element(opts, resolve_id = nil)
       check_keys!(opts, ELEMENT_KEYS, "element")
       decl = {}
       layout = {}
@@ -46,7 +49,7 @@ module Clayrb
       decl[:background_color] = Color.coerce(bg) if bg
       decl[:corner_radius] = opts[:radius] if opts.key?(:radius)
       decl[:border] = border(opts[:border]) if opts[:border]
-      decl[:floating] = floating(opts[:floating]) if opts[:floating]
+      decl[:floating] = floating(opts[:floating], resolve_id) if opts[:floating]
       decl[:clip] = clip(opts[:clip]) if opts[:clip]
       decl[:image] = { image_data: opts[:image] } unless opts[:image].nil?
       decl[:aspect_ratio] = { aspect_ratio: opts[:aspect_ratio] } if opts[:aspect_ratio]
@@ -132,14 +135,15 @@ module Clayrb
       { color: Color.coerce(value.fetch(:color, :white)), width: width }
     end
 
-    # floating: { to: :parent | :root | :element, parent: id_hash, offset: [x, y],
+    # floating: { to: :parent | :root | :element, parent: id, offset: [x, y],
     #             expand: [w, h], z: 1, attach: [element_point, parent_point],
     #             pointer: :capture | :passthrough, clip: :none | :attached_parent }
-    def floating(value)
+    # `parent:` takes any id box() takes (see #parent_id).
+    def floating(value, resolve_id = nil)
       check_keys!(value, FLOATING_KEYS, "floating")
       out = { attach_to: value.fetch(:to, :parent) }
       out[:attach_to] = :element_with_id if out[:attach_to] == :element
-      out[:parent_id] = value[:parent].is_a?(Hash) ? value[:parent][:id] : value[:parent] if value[:parent]
+      out[:parent_id] = parent_id(value[:parent], resolve_id) if value[:parent]
       out[:offset] = value[:offset] if value[:offset]
       out[:expand] = value[:expand] if value[:expand]
       out[:z_index] = value[:z] if value[:z]
@@ -150,6 +154,24 @@ module Clayrb
       out[:pointer_capture_mode] = value[:pointer] if value[:pointer]
       out[:clip_to] = value[:clip] if value[:clip]
       out
+    end
+
+    # Integer clay id (Clay_FloatingElementConfig.parentId) for a floating
+    # parent: an Integer, a { id: } Hash, a Core::Structs::ElementId, or a
+    # named id (Symbol/String/Array, as box() takes) via `resolve_id`.
+    def parent_id(parent, resolve_id = nil)
+      case parent
+      when Integer then parent
+      when Hash then parent.fetch(:id) { raise ArgumentError, "floating parent Hash needs an :id, got #{parent.inspect}" }
+      when Core::Structs::ElementId then parent.to_h[:id]
+      when Symbol, String, Array
+        unless resolve_id
+          raise ArgumentError, "floating parent #{parent.inspect} is a named id, which can only be resolved " \
+                               "while building a layout; in a Style use an Integer or ui.element_id(#{parent.inspect})"
+        end
+        resolve_id.call(parent)
+      else raise ArgumentError, "bad floating parent #{parent.inspect} (expected an element id)"
+      end
     end
 
     # clip: true | :vertical | :horizontal | { horizontal:, vertical:, child_offset: }

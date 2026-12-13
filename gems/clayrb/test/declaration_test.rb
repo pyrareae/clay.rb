@@ -64,6 +64,18 @@ class DeclarationTest < Minitest::Test
     assert_equal({ attach_to: :root, offset: [1, 2], z_index: 3,
                    attach_points: { element: :center_center, parent: :center_center } }, f)
     assert_equal 42, D.floating(to: :element, parent: { id: 42 })[:parent_id]
+    assert_equal 42, D.floating(to: :element, parent: 42)[:parent_id]
+    assert_equal 42, D.floating(to: :element, parent: Clayrb::Core::Structs::ElementId.new(id: 42))[:parent_id]
+  end
+
+  def test_floating_named_parent_uses_the_resolver
+    resolve = ->(id) { id == [:row, 2] ? 7 : 9 }
+    assert_equal 7, D.element({ floating: { to: :element, parent: [:row, 2] } }, resolve)[:floating][:parent_id]
+    assert_equal 9, D.floating({ to: :element, parent: :sidebar }, resolve)[:parent_id]
+    err = assert_raises(ArgumentError) { D.floating(to: :element, parent: :sidebar) }
+    assert_match(/named id/, err.message)
+    assert_raises(ArgumentError) { Clayrb::Style.new(floating: { to: :element, parent: "sidebar" }) }
+    assert_raises(ArgumentError) { D.floating(to: :element, parent: 1.5) }
   end
 
   def test_passthrough_objects

@@ -18,6 +18,8 @@ module Clayrb
       @ui = ui
       @id_cache = {}
       @instance_mode = false
+      # Lets Declaration resolve named `floating: { parent: }` ids.
+      @resolve_id = ->(id) { element_id(id).to_h[:id] }
     end
 
     # Used by UI#layout: runs the frame's root block in the chosen style.
@@ -50,9 +52,9 @@ module Clayrb
 
       Raw.open_element
       begin
-        overrides = opts.empty? ? nil : Declaration.element(opts)
+        overrides = opts.empty? ? nil : Declaration.element(opts, @resolve_id)
         if hover && Raw.pointer_over(element_id(id))
-          extra = hover.is_a?(Style) ? hover.to_declaration : Declaration.element(hover)
+          extra = hover.is_a?(Style) ? hover.to_declaration : Declaration.element(hover, @resolve_id)
           overrides = overrides ? Declaration.deep_merge(overrides, extra) : extra
         end
         if scroll
@@ -109,7 +111,7 @@ module Clayrb
       base = case style
              when nil then nil
              when Style then style.to_core
-             when Hash then Declaration.element(style)
+             when Hash then Declaration.element(style, @resolve_id)
              else raise ArgumentError, "expected a Clayrb::Style or Hash, got #{style.class}"
              end
       if base && overrides
