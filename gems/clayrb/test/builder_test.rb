@@ -117,6 +117,78 @@ class BuilderTest < Minitest::Test
     assert_equal 220.0, text[:text_color][:r]
   end
 
+  # Issue: a Hash text style raised NoMethodError (only TextStyle worked).
+  def test_text_accepts_a_hash_style
+    cmds = @ui.layout { |c| c.text "T", { color: :red, size: 24 }, color: :blue }
+    text = cmds.first[:render_data][:text]
+    assert_equal 24, text[:font_size]
+    assert_equal 38.0, text[:text_color][:r], "overrides win over the Hash style"
+  end
+
+  def test_text_rejects_other_styles
+    err = assert_raises(ArgumentError) { @ui.layout { |c| c.text "T", Clayrb::Style.new(bg: :red) } }
+    assert_match(/TextStyle or Hash, got Clayrb::Style/, err.message)
+  end
+
+  def border_width(cmds)
+    cmds.find { |c| c[:command_type] == :border }[:render_data][:border][:width]
+  end
+
+  def border_color(cmds)
+    cmds.find { |c| c[:command_type] == :border }[:render_data][:border][:color]
+  end
+
+  # Issue: overriding only the border color reset its width to 1.
+  def test_border_color_override_keeps_the_style_width
+    thick = Clayrb::Style.new(width: 10, height: 5, border: { color: :white, width: 3 })
+    cmds = @ui.layout { |c| c.box(:a, thick, border: { color: :red }) }
+    assert_equal 3, border_width(cmds)[:left]
+    assert_equal 220.0, border_color(cmds)[:r]
+    cmds = @ui.layout { |c| c.box(:a, { width: 10, height: 5, border: { width: 3 } }, border: { color: :red }) }
+    assert_equal 3, border_width(cmds)[:top], "Hash style too"
+  end
+
+  def test_border_width_override_keeps_the_style_color
+    red = Clayrb::Style.new(width: 10, height: 5, border: { color: :red })
+    cmds = @ui.layout { |c| c.box(:a, red, border: { width: 2 }) }
+    assert_equal 2, border_width(cmds)[:left]
+    assert_equal 220.0, border_color(cmds)[:r]
+  end
+
+  def test_hover_border_color_keeps_the_width
+    [proc { |c| c.box(:a, width: 10, height: 5, border: { width: 3 }, hover: { border: { color: :red } }) },
+     proc { |c| c.box(:a, Clayrb::Style.new(width: 10, height: 5, border: { width: 3 }), hover: { border: { color: :red } }) }]
+      .each do |frame|
+        ui = new_ui
+        ui.layout(&frame)
+        ui.pointer(1, 1)
+        cmds = ui.layout(&frame)
+        assert_equal 3, border_width(cmds)[:left]
+        assert_equal 220.0, border_color(cmds)[:r]
+      end
+  end
+
+  def test_border_introduced_by_an_override_defaults_to_width_1
+    plain = Clayrb::Style.new(width: 10, height: 5)
+    cmds = @ui.layout { |c| c.box(:a, plain, border: { color: :red }) }
+    assert_equal 1, border_width(cmds)[:left]
+    cmds = @ui.layout { |c| c.box(:a, width: 10, height: 5, border: { color: :red }) }
+    assert_equal 1, border_width(cmds)[:left], "no style"
+    frame = proc { |c| c.box(:a, plain, hover: { border: { between: 2 } }) }
+    @ui.layout(&frame)
+    @ui.pointer(1, 1)
+    cmds = @ui.layout(&frame)
+    assert_equal 1, border_width(cmds)[:left], "introduced by hover"
+    assert_equal 255.0, border_color(cmds)[:r], "white by default"
+  end
+
+  # Issue: UI and Builder each kept their own id cache.
+  def test_ui_and_builder_share_one_id_cache
+    builder = nil
+    @ui.layout { |c| builder = c }
+    assert_same @ui.element_id(:x), builder.element_id(:x)
+  end
+
   class Badge < Clayrb::Component
     def initialize(label:) = @label = label
     def render(c, &children)

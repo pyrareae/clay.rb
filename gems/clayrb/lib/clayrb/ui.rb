@@ -108,11 +108,13 @@ module Clayrb
     # Symbol/String -> clay id; [name, Integer] -> indexed id (CLAY_IDI);
     # any other Array (e.g. [:header, :name], [:cell, 3, :size]) -> an id
     # from its parts joined with "/". Returns a
-    # precompiled Core::Structs::ElementId (cached), or passes a Hash/struct
-    # through.
-    def element_id(id, cache = @id_cache)
+    # precompiled Core::Structs::ElementId (cached, in one cache shared with
+    # the Builder; cleared past Builder::ID_CACHE_LIMIT entries so per-frame
+    # ids can't grow it without bound), or passes a Hash/struct through.
+    def element_id(id)
       return id if id.is_a?(Hash) || id.is_a?(Core::Struct)
 
+      cache = @id_cache
       cache[id] || begin
         cache.clear if cache.size > Builder::ID_CACHE_LIMIT
         hash = with_context do

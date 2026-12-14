@@ -57,6 +57,15 @@ class DeclarationTest < Minitest::Test
     assert_equal({ color: [255, 0, 0, 255], width: { left: 2, right: 2, top: 2, bottom: 2 } },
                  D.element(border: { color: "#f00", width: 2 })[:border])
     assert_equal 1, D.element(border: { between: 1 })[:border][:width][:between_children]
+    assert_equal({ color: [255, 255, 255, 255], width: { left: 1, right: 1, top: 1, bottom: 1 } },
+                 D.element(border: {})[:border], "standalone border: white, width 1")
+  end
+
+  def test_border_overrides_leave_omitted_fields_unset
+    assert_equal({ color: [255, 0, 0, 255] }, D.override(border: { color: "#f00" })[:border])
+    assert_equal({ width: { between_children: 2 } }, D.override(border: { between: 2 })[:border])
+    assert_equal({ width: { left: 1, right: 1, top: 1, bottom: 1 }, color: [255, 0, 0, 255] },
+                 D.border_defaults({ color: [255, 0, 0, 255] }))
   end
 
   def test_floating
@@ -150,6 +159,10 @@ class StyleTest < Minitest::Test
 
   def test_invalid_style_fails_at_definition_time
     assert_raises(ArgumentError) { Clayrb::Style.new(bogus: 1) }
+  end
+
+  def test_style_border_defaults_to_width_1
+    assert_equal 1, Clayrb::Style.new(border: { color: :red }).to_core.to_h[:border][:width][:left]
   end
 
   def test_text_style
