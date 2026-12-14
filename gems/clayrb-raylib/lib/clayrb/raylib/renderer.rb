@@ -48,6 +48,7 @@ module Clayrb
         @scale = scale.to_f
         @on_custom = on_custom
         @measure_cache = {}
+        @clips = []
         @owned_fonts = []
         load_fonts
       end
@@ -85,6 +86,7 @@ module Clayrb
       end
 
       def render(commands)
+        @clips = []
         commands.each { |cmd| draw(cmd) }
       end
 
@@ -153,11 +155,42 @@ module Clayrb
         when :border then draw_border(box, data[:border])
         when :text then draw_text(box, data[:text])
         when :image then draw_image(box, data[:image])
-        when :scissor_start
-          @gl.BeginScissorMode(box[:x].round, box[:y].round, box[:width].round, box[:height].round)
-        when :scissor_end then @gl.EndScissorMode()
+        when :scissor_start then push_clip(box)
+        when :scissor_end then pop_clip
         when :custom then @on_custom&.call(cmd)
         end
+      end
+
+      # raylib's scissor mode doesn't nest: EndScissorMode turns clipping off
+      # entirely. Keep a stack of clip rects (each intersected with the one
+      # outside it) so ending an inner clip restores the outer one.
+      def push_clip(box)
+        x0 = box[:x]
+        y0 = box[:y]
+        x1 = x0 + box[:width]
+        y1 = y0 + box[:height]
+        if (outer = @clips.last)
+          x0 = [x0, outer[0]].max
+          y0 = [y0, outer[1]].max
+          x1 = [x1, outer[2]].min
+          y1 = [y1, outer[3]].min
+        end
+        clip = [x0, y0, [x1, x0].max, [y1, y0].max]
+        @clips << clip
+        apply_clip(clip)
+      end
+
+      def pop_clip
+        @clips.pop
+        if @clips.empty?
+          @gl.EndScissorMode()
+        else
+          apply_clip(@clips.last)
+        end
+      end
+
+      def apply_clip((x0, y0, x1, y1))
+        @gl.BeginScissorMode(x0.round, y0.round, (x1 - x0).round, (y1 - y0).round)
       end
 
       def draw_rectangle(box, data)
