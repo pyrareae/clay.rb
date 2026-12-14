@@ -41,8 +41,9 @@ module Clayrb
     # internal scroll offset.
     #
     # `hover:` (options Hash or Style) is applied on top while the pointer is
-    # over this element - e.g. `box(:btn, BUTTON, hover: { bg: :blue })`. It
-    # needs an id, and like all clay hit testing it reflects the pointer
+    # over this element, layered like the keyword overrides (so a Style's
+    # partial border keeps the element's width/color; see Style#to_override) -
+    # e.g. `box(:btn, BUTTON, hover: { bg: :blue })`. It needs an id, and like all clay hit testing it reflects the pointer
     # position fed by UI#pointer against the previous frame's layout.
     # (`hovered?` inside the block can only affect children.)
     def box(id = nil, style = nil, scroll: nil, hover: nil, **opts, &block)
@@ -53,7 +54,11 @@ module Clayrb
       begin
         overrides = opts.empty? ? nil : Declaration.override(opts, @resolve_id)
         if hover && Raw.pointer_over(element_id(id))
-          extra = hover.is_a?(Style) ? hover.to_declaration : Declaration.override(hover, @resolve_id)
+          extra = case hover
+                  when TextStyle then raise ArgumentError, "hover: expected a Clayrb::Style or Hash, got #{hover.class}"
+                  when Style then hover.to_override
+                  else Declaration.override(hover, @resolve_id)
+                  end
           overrides = overrides ? Declaration.deep_merge(overrides, extra) : extra
         end
         if scroll

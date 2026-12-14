@@ -165,6 +165,64 @@ class StyleTest < Minitest::Test
     assert_equal 1, Clayrb::Style.new(border: { color: :red }).to_core.to_h[:border][:width][:left]
   end
 
+  def border_of(style) = style.to_core.to_h[:border]
+
+  # Issue: Style#merge replaced a nested option whole, so a partial border
+  # reset the width to 1.
+  def test_merging_a_partial_border_keeps_the_other_fields
+    card = Clayrb::Style.new(border: { color: :white, width: 3, between: 2 })
+    red = card + { border: { color: :red } }
+    assert_equal 3, border_of(red)[:width][:left]
+    assert_equal 2, border_of(red)[:width][:between_children]
+    assert_equal Clayrb::Color.coerce(:red), red.to_declaration[:border][:color]
+    other = Clayrb::Style.new(border: { color: :red })
+    assert_equal 3, border_of(card + other)[:width][:left], "partial border from another Style"
+    thin = card + { border: { width: 1 } }
+    assert_equal 1, border_of(thin)[:width][:left]
+    assert_equal Clayrb::Color.coerce(:white), thin.to_declaration[:border][:color], "width replaced, color kept"
+    assert_equal({ color: :white, width: 3, between: 2 }, card.options[:border], "original untouched")
+  end
+
+  def test_merging_a_border_width_hash_keeps_the_other_sides
+    merged = Clayrb::Style.new(border: { width: 3 }) + { border: { width: { left: 1 } } }
+    assert_equal({ left: 1, right: 3, top: 3, bottom: 3 }, border_of(merged)[:width].slice(:left, :right, :top, :bottom))
+  end
+
+  def test_merging_a_full_border_replaces_it
+    merged = Clayrb::Style.new(border: { color: :white, width: 3 }) + { border: { color: :red, width: 2 } }
+    assert_equal 2, border_of(merged)[:width][:left]
+    assert_equal Clayrb::Color.coerce(:red), merged.to_declaration[:border][:color]
+  end
+
+  def test_merging_floating_and_clip_keeps_the_other_fields
+    tip = Clayrb::Style.new(floating: { to: :root, z: 5, offset: [1, 2] }, clip: :vertical)
+    merged = tip + { floating: { offset: [3, 4] }, clip: :horizontal }
+    floating = merged.to_declaration[:floating]
+    assert_equal :root, floating[:attach_to]
+    assert_equal 5, floating[:z_index]
+    assert_equal [3, 4], floating[:offset]
+    assert_equal({ vertical: true, horizontal: true }, merged.to_declaration[:clip])
+  end
+
+  def test_sizing_and_padding_stay_atomic_under_merge
+    grown = Clayrb::Style.new(width: 10) + { width: :grow }
+    assert_equal :grow, grown.to_core.to_h[:layout][:sizing][:width][:type]
+    padded = Clayrb::Style.new(padding: 4) + { padding: { left: 1 } }
+    assert_equal({ left: 1, right: 0, top: 0, bottom: 0 }, padded.to_declaration[:layout][:padding])
+  end
+
+  def test_merging_aliases_lets_the_other_win
+    assert_equal [0, 0, 255, 255], (Clayrb::Style.new(bg: :red) + { background: [0, 0, 255] }).to_declaration[:background_color]
+    centred = Clayrb::Style.new(align_x: :left) + { align: :center }
+    assert_equal({ x: :center, y: :center }, centred.to_declaration[:layout][:child_alignment])
+  end
+
+  def test_text_style_merge
+    merged = Clayrb::Style.text(color: :red, size: 3) + { size: 5 }
+    assert_kind_of Clayrb::TextStyle, merged
+    assert_equal 5, merged.to_declaration[:font_size]
+  end
+
   def test_text_style
     assert_equal({ text_color: [255, 0, 0, 255], font_size: 12 }, Clayrb::Style.text(color: "#f00", size: 12).to_declaration)
   end

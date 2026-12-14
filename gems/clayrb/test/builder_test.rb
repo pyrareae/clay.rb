@@ -182,6 +182,44 @@ class BuilderTest < Minitest::Test
     assert_equal 255.0, border_color(cmds)[:r], "white by default"
   end
 
+  def hovered_cmds(frame)
+    ui = new_ui
+    ui.layout(&frame)
+    ui.pointer(1, 1)
+    ui.layout(&frame)
+  end
+
+  # Issue: a hover Style was built with standalone defaults, so a partial
+  # border reset the base's width to 1.
+  def test_hover_style_with_a_partial_border_keeps_the_base_width
+    hot = Clayrb::Style.new(border: { color: :red })
+    [proc { |c| c.box(:a, width: 10, height: 5, border: { width: 3 }, hover: hot) },
+     proc { |c| c.box(:a, Clayrb::Style.new(width: 10, height: 5, border: { width: 3 }), hover: hot) }]
+      .each do |frame|
+        cmds = hovered_cmds(frame)
+        assert_equal 3, border_width(cmds)[:left]
+        assert_equal 220.0, border_color(cmds)[:r]
+      end
+  end
+
+  def test_hover_style_introducing_a_border_defaults_to_width_1
+    cmds = hovered_cmds(proc { |c| c.box(:a, width: 10, height: 5, hover: Clayrb::Style.new(border: { color: :red })) })
+    assert_equal 1, border_width(cmds)[:left]
+    assert_equal 220.0, border_color(cmds)[:r]
+  end
+
+  def test_hover_rejects_a_text_style
+    frame = proc { |c| c.box(:a, width: 10, height: 5, hover: Clayrb::Style.text(color: :red)) }
+    assert_raises(ArgumentError) { hovered_cmds(frame) }
+  end
+
+  def test_merged_style_with_partial_border_keeps_the_width
+    card = Clayrb::Style.new(width: 10, height: 5, border: { color: :white, width: 3 })
+    cmds = @ui.layout { |c| c.box(:a, card + { border: { color: :red } }) }
+    assert_equal 3, border_width(cmds)[:left]
+    assert_equal 220.0, border_color(cmds)[:r]
+  end
+
   # Issue: UI and Builder each kept their own id cache.
   def test_ui_and_builder_share_one_id_cache
     builder = nil
