@@ -82,7 +82,8 @@ module Clayrb
     end
 
     # CSS-style shorthand -> Clay_Padding hash.
-    #   4, [v, h], [t, h, b], [t, r, b, l], { x:, y:, left:, right:, top:, bottom: }
+    #
+    #     4, [v, h], [t, h, b], [t, r, b, l], { x:, y:, left:, right:, top:, bottom: }
     def padding(value)
       case value
       when Integer then value
@@ -128,7 +129,7 @@ module Clayrb
       { x: x, y: y }.compact
     end
 
-    # border: { color:, width: 2 | {left:, ...}, between: 1 }
+    # `border: { color:, width: 2 | {left:, ...}, between: 1 }`
     # An Integer width means "outside edges only", like CLAY_BORDER_OUTSIDE.
     # With `defaults:` (a standalone border) an omitted color is white and an
     # omitted width is 1; without (an override) they're left out, so the base

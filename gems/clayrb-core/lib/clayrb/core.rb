@@ -6,10 +6,10 @@ require "clayrb/clayrb_core"
 module Clayrb
   # Low-level binding to clay.h.
   #
-  #   Clayrb::Core::Context  - owns clay's arena + callbacks; one is "current"
-  #   Clayrb::Core::Raw      - 1:1 module functions over clay's C API, mostly
-  #                            generated from clay.h (see tools/generate.rb)
-  #   Clayrb::Core::RenderCommands - lazy, Enumerable view of a frame's output
+  #     Clayrb::Core::Context  - owns clay's arena + callbacks; one is "current"
+  #     Clayrb::Core::Raw      - 1:1 module functions over clay's C API, mostly
+  #                              generated from clay.h (see tools/generate.rb)
+  #     Clayrb::Core::RenderCommands - lazy, Enumerable view of a frame's output
   #
   # Structs are passed as Hashes with snake_case keys (Arrays/Numerics are
   # accepted for all-number structs like colors and padding). Enums are Symbols.

@@ -12,11 +12,11 @@ require_relative "ui/builder"
 module Clayrb
   # High-level entry point: one UI per clay context.
   #
-  #   ui = Clayrb::UI.new(width: 80, height: 24, measure_text: renderer)
-  #   commands = ui.layout do |c|
-  #     c.box(:root, width: :grow, height: :grow, padding: 1) { c.text "hi" }
-  #   end
-  #   renderer.render(commands)
+  #     ui = Clayrb::UI.new(width: 80, height: 24, measure_text: renderer)
+  #     commands = ui.layout do |c|
+  #       c.box(:root, width: :grow, height: :grow, padding: 1) { c.text "hi" }
+  #     end
+  #     renderer.render(commands)
   #
   # Anything responding to #measure_text(text, config) (e.g. a renderer) can be
   # passed as `measure_text:`, as can a lambda.
@@ -62,7 +62,7 @@ module Clayrb
       with_context { Raw.update_scroll_containers(drag, [dx, dy], dt) }
     end
 
-    # Layout results from the last frame, e.g. ui.bounds(:sidebar) => {x:, y:, width:, height:}
+    # Layout results from the last frame, e.g. `ui.bounds(:sidebar) => {x:, y:, width:, height:}`
     # Also usable inside #layout, where it still reports the previous frame
     # (an element first declared this frame reads as zero-sized until then).
     def bounds(id)

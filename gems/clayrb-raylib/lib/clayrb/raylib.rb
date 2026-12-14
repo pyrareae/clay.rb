@@ -67,10 +67,10 @@ module Clayrb
     # A ready-made window + frame loop around a UI-like object (anything with
     # #layout, #resize, #pointer and #scroll - e.g. Clayrb::UI).
     #
-    #   Clayrb::Raylib.run(title: "demo") do |window|
-    #     ui = Clayrb::UI.new(width: window.width, height: window.height, measure_text: window.renderer)
-    #     window.frame(ui) { |c| ... }   # called every frame
-    #   end
+    #     Clayrb::Raylib.run(title: "demo") do |window|
+    #       ui = Clayrb::UI.new(width: window.width, height: window.height, measure_text: window.renderer)
+    #       window.frame(ui) { |c| ... }   # called every frame
+    #     end
     #
     # width/height are logical units. With hidpi: true (default) raylib
     # opens a window of that logical size backed by a framebuffer at the
@@ -84,14 +84,14 @@ module Clayrb
     # For a loop of your own (input handling, timing, custom exit), call
     # Window#step instead of Window#frame:
     #
-    #   Clayrb::Raylib.run(title: "app") do |window|
-    #     ui = Clayrb::UI.new(width: window.width, height: window.height, measure_text: window.renderer)
-    #     while window.open?
-    #       handle_keys
-    #       stats = window.step(ui) { |c| build(c) }
-    #       puts stats.layout_ms if debug?
+    #     Clayrb::Raylib.run(title: "app") do |window|
+    #       ui = Clayrb::UI.new(width: window.width, height: window.height, measure_text: window.renderer)
+    #       while window.open?
+    #         handle_keys
+    #         stats = window.step(ui) { |c| build(c) }
+    #         puts stats.layout_ms if debug?
+    #       end
     #     end
-    #   end
     def run(width: 1024, height: 768, title: "clayrb", fps: 60, fonts: [], codepoints: nil,
             background: [24, 24, 28], frames: nil, screenshot: nil, resizable: true, hidpi: true,
             scroll_speed: 20, lib: nil)

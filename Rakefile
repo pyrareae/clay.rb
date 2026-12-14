@@ -34,6 +34,12 @@ end
 desc "Build API docs for clayrb-core (gems/clayrb-core/doc)"
 task(:doc) { in_gem("clayrb-core", "doc") }
 
+desc "Build the combined docs site for all gems into site/ (see .yardopts)"
+task(:docs) { sh "bundle exec yard doc" }
+
+desc "Serve the combined docs at http://localhost:8808, reloading on change"
+task("docs:serve") { sh "bundle exec yard server --reload" }
+
 desc "Per-phase frame timings (ROWS=1000)"
 task bench: :compile do
   ruby "bench/frame_bench.rb", ENV.fetch("ROWS", "1000")

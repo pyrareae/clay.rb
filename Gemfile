@@ -18,5 +18,6 @@ group :development do
   gem "rake-compiler", "~> 1.2"
   gem "stackprof", "~> 0.2", require: false
   gem "yard", "~> 0.9", require: false
+  gem "webrick", require: false # for `yard server` (rake docs:serve)
   gem "kramdown", "~> 2.4", require: false
 end

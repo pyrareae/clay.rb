@@ -5,11 +5,11 @@ module Clayrb
     # Draws clay render commands with raylib (via the raylib-bindings gem).
     # A Ruby port of clay's reference renderer (renderers/raylib in the clay repo).
     #
-    #   Clayrb::Raylib.load!
-    #   ::Raylib.InitWindow(1024, 768, "demo")
-    #   renderer = Clayrb::Raylib::Renderer.new(fonts: ["/path/to/font.ttf"])
-    #   ui = Clayrb::UI.new(width: 1024, height: 768, measure_text: renderer)
-    #   ... BeginDrawing; renderer.render(ui.layout { ... }); EndDrawing
+    #     Clayrb::Raylib.load!
+    #     ::Raylib.InitWindow(1024, 768, "demo")
+    #     renderer = Clayrb::Raylib::Renderer.new(fonts: ["/path/to/font.ttf"])
+    #     ui = Clayrb::UI.new(width: 1024, height: 768, measure_text: renderer)
+    #     ... BeginDrawing; renderer.render(ui.layout { ... }); EndDrawing
     #
     # Must be created after InitWindow (fonts are GPU textures).
     class Renderer

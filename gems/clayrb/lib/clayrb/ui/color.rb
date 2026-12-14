@@ -3,10 +3,10 @@
 module Clayrb
   # Color coercion. Clay colors are floats 0-255 per channel.
   #
-  #   Color[255, 0, 0]          # alpha defaults to 255
-  #   Color["#f80"], Color["#ff8800cc"]
-  #   Color[:white]
-  #   Color[{ r: 1, g: 2, b: 3, a: 4 }]
+  #     Color[255, 0, 0]          # alpha defaults to 255
+  #     Color["#f80"], Color["#ff8800cc"]
+  #     Color[:white]
+  #     Color[{ r: 1, g: 2, b: 3, a: 4 }]
   module Color
     NAMED = {
       transparent: [0, 0, 0, 0].freeze,

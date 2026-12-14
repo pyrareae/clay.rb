@@ -4,9 +4,9 @@ module Clayrb
   module Terminal
     # Draws clay render commands into a character grid. 1 layout unit = 1 cell.
     #
-    #   renderer = Clayrb::Terminal::Renderer.new(width: 80, height: 24)
-    #   ui = Clayrb::UI.new(width: 80, height: 24, measure_text: renderer)
-    #   puts renderer.to_ansi(ui.layout { ... })   # or #to_plain for tests
+    #     renderer = Clayrb::Terminal::Renderer.new(width: 80, height: 24)
+    #     ui = Clayrb::UI.new(width: 80, height: 24, measure_text: renderer)
+    #     puts renderer.to_ansi(ui.layout { ... })   # or #to_plain for tests
     #
     # Only depends on clayrb-core's render-command format, not on the DSL.
     class Renderer

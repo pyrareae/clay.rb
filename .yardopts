@@ -1,0 +1,9 @@
+--markup markdown
+--markup-provider kramdown
+--output-dir site
+--template-path doc-theme
+--readme README.md
+--title "clayrb"
+--no-private
+gems/clayrb-core/ext/clayrb_core/clayrb_core.c
+gems/*/lib/**/*.rb
