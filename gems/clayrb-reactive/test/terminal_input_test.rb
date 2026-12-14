@@ -12,8 +12,8 @@ class TerminalInputTest < Minitest::Test
 
   def test_text_and_control_keys
     assert_equal [[:text, "h"], [:text, "é"], [:key, :enter, []], [:key, :tab, []], [:key, :backspace, []],
-                  [:key, :a, [:ctrl]]],
-                 parse("hé\r\t\x7f\x01")
+                  [:key, :a, [:ctrl]], [:key, :h, [:ctrl]]],
+                 parse("hé\r\t\x7f\x01\b")
   end
 
   def test_arrows_and_modifiers

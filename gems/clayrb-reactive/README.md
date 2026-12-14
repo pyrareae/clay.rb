@@ -42,7 +42,11 @@ Clayrb::Reactive::Terminal.run(root: Counter, props: { label: "Ticks" })
 
 See [`examples/reactive_todo.rb`](../../examples/reactive_todo.rb) for a fuller
 app (text input, keyed list items, provide/inject, filters) that runs in a
-terminal or a raylib window.
+terminal or a raylib window, and
+[`examples/reactive_file_browser.rb`](../../examples/reactive_file_browser.rb)
+for the file browser example ported to it: same model and screen, with
+handlers on elements instead of a hit-test chain, computeds instead of
+manual caches, and a watcher + timer for the image settle delay.
 
 ## Components
 

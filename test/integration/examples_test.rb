@@ -29,4 +29,16 @@ class ExamplesTest < Minitest::Test
     assert_includes out, "Try clayrb-reactive"
     assert_includes out, "3 items left"
   end
+
+  def test_reactive_file_browser_matches_original_layout
+    dir = File.join(ROOT, "gems/clayrb-signals")
+    out = run_example("examples/reactive_file_browser.rb", "--once", "--plain", dir)
+    original = run_example("examples/file_browser.rb", "--terminal", "--plain", dir)
+    # Same toolbar, column headers and rows. (Panel heights can differ by a
+    # row: the original's longer status text may wrap to two lines.)
+    left = ->(text) { text.lines.map { _1[0, 46] }.grep(/Name|DIR|TXT/) }
+    assert_equal original.lines.first, out.lines.first
+    assert_equal left.(original), left.(out)
+    assert_includes out, "frames"
+  end
 end

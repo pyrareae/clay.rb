@@ -44,6 +44,7 @@ bundle exec ruby examples/terminal_demo.rb --live   # j/k, q
 bundle exec ruby examples/raylib_demo.rb           # needs a display
 bundle exec ruby examples/file_browser.rb /usr/bin # file browser + preview (--terminal for TUI)
 bundle exec ruby examples/reactive_todo.rb         # clayrb-reactive todo list (--terminal for TUI)
+bundle exec ruby examples/reactive_file_browser.rb # the file browser on clayrb-reactive (--terminal for TUI)
 ```
 
 ### HiDPI and Wayland
