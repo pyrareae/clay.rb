@@ -26,8 +26,10 @@ module Clayrb
           21 => :f10, 23 => :f11, 24 => :f12
         }.freeze
 
-        # Backspace sends DEL (0x7f) in nearly every terminal; 0x08 is Ctrl+H.
-        CONTROL = { "\r" => :enter, "\n" => :enter, "\t" => :tab, "\x7f" => :backspace, "\e" => :escape }.freeze
+        # Backspace sends DEL (0x7f) or BS (0x08, i.e. Ctrl+H) depending on the
+        # terminal, so both are Backspace and Ctrl+H can't be told apart.
+        CONTROL = { "\r" => :enter, "\n" => :enter, "\t" => :tab, "\x7f" => :backspace, "\b" => :backspace,
+                    "\e" => :escape }.freeze
 
         INCOMPLETE = /\A\e(?:[\[O][\x30-\x3f]*)?\z/n # Esc, or a CSI/SS3 cut short
 

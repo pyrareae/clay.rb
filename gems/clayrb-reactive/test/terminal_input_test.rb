@@ -12,7 +12,7 @@ class TerminalInputTest < Minitest::Test
 
   def test_text_and_control_keys
     assert_equal [[:text, "h"], [:text, "é"], [:key, :enter, []], [:key, :tab, []], [:key, :backspace, []],
-                  [:key, :a, [:ctrl]], [:key, :h, [:ctrl]]],
+                  [:key, :a, [:ctrl]], [:key, :backspace, []]],
                  parse("hé\r\t\x7f\x01\b")
   end
 

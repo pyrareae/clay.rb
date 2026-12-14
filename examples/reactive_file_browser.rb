@@ -12,10 +12,11 @@
 # --size WxH (raylib window, logical units).
 #
 # Keys: arrows / PgUp / PgDn / Home / End move, Enter or Right opens,
-# Backspace / Left / Alt+Up goes to the parent, Ctrl+H toggles hidden files,
-# F5 reloads, typing jumps to matching names; Ctrl+C quits the TUI. Click to
-# select, double-click to open, click breadcrumbs / column headers, drag or
-# click the scrollbar, wheel scrolls.
+# Backspace / Left / Alt+Up goes to the parent, Ctrl+H (raylib) or "." (unless
+# continuing a typed name) toggles hidden files, F5 reloads, typing jumps to
+# matching names; Ctrl+C quits the TUI. Click to select, double-click to
+# open, click breadcrumbs / column headers, drag or click the scrollbar, wheel
+# scrolls.
 
 require "optparse"
 require_relative "reactive_file_browser/components"

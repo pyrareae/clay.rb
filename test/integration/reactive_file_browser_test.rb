@@ -124,11 +124,15 @@ class ReactiveFileBrowserTest < Minitest::Test
     assert_operator browser.scroll_y, :<, dragged, "pages up"
   end
 
-  def test_ctrl_h_toggles_hidden
-    type("\b")
+  def test_dot_toggles_hidden_unless_typing_a_name
+    type(".")
     settle
     assert browser.show_hidden?
     assert_includes screen, "Hidden: on"
     assert_includes screen, ".hidden"
+    type("file1.") # continues a name: typeahead, not a toggle
+    settle
+    assert browser.show_hidden?
+    assert_equal "file10.txt", selected_name
   end
 end

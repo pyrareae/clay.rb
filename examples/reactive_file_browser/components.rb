@@ -102,6 +102,9 @@ module ReactiveFileBrowser
     private
 
     def key(e)
+      # "." toggles hidden files (as in nnn: a terminal can't send Ctrl+H)
+      # unless it continues a typed name, so typing "foo.txt" still works.
+      return @state.change(&:toggle_hidden) if e.char == "." && @typeahead.empty?
       return typeahead(e.char) if e.char
 
       case [e.key, e.mods]
