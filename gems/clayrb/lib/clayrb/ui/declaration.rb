@@ -29,7 +29,15 @@ module Clayrb
     #   its Integer clay id, for `floating: { parent: }`. The Builder supplies
     #   one; without it (e.g. Style.new) only Integer/Hash/ElementId parents work.
     # @return [Hash] a Clay_ElementDeclaration hash (without :id)
-    def element(opts, resolve_id = nil)
+    def element(opts, resolve_id = nil) = build_element(opts, resolve_id, false)
+
+    # Like #element, for options layered on top of a base (Builder overrides
+    # and hover:): omitted fields stay unset so the base's values show through,
+    # e.g. a border without width:/color: keeps the base border's. The Builder
+    # applies #border_defaults when there is no base border to keep.
+    def override(opts, resolve_id = nil) = build_element(opts, resolve_id, true)
+
+    def build_element(opts, resolve_id, override)
       check_keys!(opts, ELEMENT_KEYS, "element")
       decl = {}
       layout = {}
@@ -48,7 +56,7 @@ module Clayrb
       bg = opts.key?(:bg) ? opts[:bg] : opts[:background]
       decl[:background_color] = Color.coerce(bg) if bg
       decl[:corner_radius] = opts[:radius] if opts.key?(:radius)
-      decl[:border] = border(opts[:border]) if opts[:border]
+      decl[:border] = border(opts[:border], defaults: !override) if opts[:border]
       decl[:floating] = floating(opts[:floating], resolve_id) if opts[:floating]
       decl[:clip] = clip(opts[:clip]) if opts[:clip]
       decl[:image] = { image_data: opts[:image] } unless opts[:image].nil?
@@ -122,23 +130,47 @@ module Clayrb
 
     # border: { color:, width: 2 | {left:, ...}, between: 1 }
     # An Integer width means "outside edges only", like CLAY_BORDER_OUTSIDE.
-    def border(value)
+    # With `defaults:` (a standalone border) an omitted color is white and an
+    # omitted width is 1; without (an override) they're left out, so the base
+    # element's border color/width are kept.
+    def border(value, defaults: true)
       check_keys!(value, BORDER_KEYS, "border")
       width = case value[:width]
-              when nil then 1
-              when Integer then { left: value[:width], right: value[:width], top: value[:width], bottom: value[:width] }
+              when nil then {}
+              when Integer then BORDER_SIDES.to_h { |side| [side, value[:width]] }
               when Hash then value[:width]
               else raise ArgumentError, "border width must be an Integer or Hash"
               end
-      width = { left: width, right: width, top: width, bottom: width } if width.is_a?(Integer)
       width = width.merge(between_children: value[:between]) if value[:between]
-      { color: Color.coerce(value.fetch(:color, :white)), width: width }
+      out = {}
+      out[:color] = Color.coerce(value[:color]) unless value[:color].nil?
+      out[:width] = width unless width.empty?
+      defaults ? border_defaults(out) : out
+    end
+
+    BORDER_SIDES = %i[left right top bottom].freeze
+    BORDER_DEFAULT_WIDTH = BORDER_SIDES.to_h { |side| [side, 1] }.freeze
+
+    # Fills in a border declaration's omitted color (white) and outside width
+    # (1 on each side, if no side was given).
+    def border_defaults(border)
+      width = border[:width] || {}
+      has_sides = BORDER_SIDES.any? { |side| width.key?(side) }
+      return border if has_sides && border.key?(:color)
+
+      { color: Color.coerce(:white) }.merge(border, width: has_sides ? width : BORDER_DEFAULT_WIDTH.merge(width))
     end
 
     # floating: { to: :parent | :root | :element, parent: id, offset: [x, y],
     #             expand: [w, h], z: 1, attach: [element_point, parent_point],
     #             pointer: :capture | :passthrough, clip: :none | :attached_parent }
-    # `parent:` takes any id box() takes (see #parent_id).
+    # `parent:` takes any id box() takes (see #parent_id). With `to: :element`
+    # the parent may be declared before or after the floating element, but it
+    # must be declared in the same frame (else Core::LayoutError, naming the
+    # parent). Two exceptions to "either order": `clip: :attached_parent`
+    # needs the parent declared first, and a parent that is itself inside
+    # another floating element must come first or the floating element needs
+    # a higher `z:` (else it is placed by the parent's previous-frame position).
     def floating(value, resolve_id = nil)
       check_keys!(value, FLOATING_KEYS, "floating")
       out = { attach_to: value.fetch(:to, :parent) }

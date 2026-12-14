@@ -339,6 +339,8 @@ module ClayrbGen
         out << "    (void)self;\n"
         if Overrides::REQUIRES_LAYOUT.include?(cname)
           out << "    clayrb_require_layout();\n"
+        elsif Overrides::OUTSIDE_LAYOUT.include?(cname)
+          out << "    clayrb_require_no_layout();\n"
         elsif !Overrides::CONTEXT_FREE.include?(cname)
           out << "    clayrb_require_context();\n"
         end

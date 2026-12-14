@@ -139,6 +139,83 @@ class RawTest < Minitest::Test
     assert_raises(Clayrb::Core::LayoutStateError) { Raw.end_layout }
   end
 
+  OUTSIDE_LAYOUT_CALLS = {
+    set_pointer_state: -> { Raw.set_pointer_state([1, 1], false) },
+    update_scroll_containers: -> { Raw.update_scroll_containers(false, [0, -1], 0.016) },
+    reset_measure_text_cache: -> { Raw.reset_measure_text_cache },
+    set_layout_dimensions: -> { Raw.set_layout_dimensions([40, 12]) },
+    set_scroll_position: -> { Raw.set_scroll_position(Raw.hash_string("list", 0, 0), [0, 0]) },
+    get_scroll_container_data: -> { Raw.get_scroll_container_data(Raw.hash_string("list", 0, 0)) }
+  }.freeze
+
+  def test_input_and_setup_functions_raise_inside_a_layout
+    list = proc do
+      element(id: Raw.hash_string("list", 0, 0),
+              layout: { sizing: { width: fixed(10), height: fixed(3) } },
+              clip: { vertical: true, child_offset: Raw.get_scroll_offset }) do
+        Raw.open_text_element("row")
+      end
+    end
+    @ctx.layout(&list)
+    OUTSIDE_LAYOUT_CALLS.each do |name, call|
+      err = assert_raises(Clayrb::Core::LayoutStateError, name.to_s) do
+        @ctx.layout do
+          list.call
+          call.call
+        end
+      end
+      assert_match(/only valid outside a layout/, err.message)
+      refute @ctx.in_layout?
+      # Still fine outside a layout: before begin_layout and after end_layout.
+      call.call
+      @ctx.layout(&list)
+      call.call
+    end
+  end
+
+  # Issue: mid-layout, scroll entries for containers not yet re-declared this
+  # frame point at reused slots of the half-built element array, so
+  # get_scroll_container_data said found: false for an existing container, or
+  # returned another element's clip config. The hash-map and pointer queries
+  # only read persistent state and keep giving the previous frame's results.
+  def test_read_only_queries_inside_a_layout_see_the_previous_frame
+    id = Raw.hash_string("list", 0, 0)
+    list = proc do
+      element(id: id, layout: { sizing: { width: fixed(10), height: fixed(3) } },
+              clip: { vertical: true, child_offset: Raw.get_scroll_offset }) do
+        Raw.open_text_element("row")
+      end
+    end
+    @ctx.layout(&list)
+    Raw.set_pointer_state([1, 1], false)
+    seen = nil
+    @ctx.layout do
+      # Takes the slot the list had last frame, with a different clip config.
+      element(layout: { sizing: { width: fixed(2), height: fixed(2) } }, clip: { horizontal: true })
+      seen = { bounds: Raw.get_element_data(id), over: Raw.pointer_over(id),
+               over_ids: Raw.get_pointer_over_ids.map { |e| e[:id] } }
+      list.call
+    end
+    assert_equal({ bounding_box: { x: 0.0, y: 0.0, width: 10.0, height: 3.0 }, found: true }, seen[:bounds])
+    assert seen[:over]
+    assert_includes seen[:over_ids], id[:id]
+    data = Raw.get_scroll_container_data(id)
+    assert data[:found]
+    assert data[:config][:vertical]
+    refute data[:config][:horizontal]
+  end
+
+  def test_resetting_the_measure_cache_from_the_measure_callback_raises
+    calls = 0
+    @ctx.measure_text = lambda do |text, _config|
+      calls += 1
+      Raw.reset_measure_text_cache if calls == 1
+      [text.length, 1]
+    end
+    err = assert_raises(Clayrb::Core::LayoutStateError) { @ctx.layout { Raw.open_text_element("a b") } }
+    assert_match(/only valid outside a layout/, err.message)
+  end
+
   def test_unbalanced_close_raises
     assert_raises(Clayrb::Core::LayoutStateError) { @ctx.layout { Raw.close_element } }
   end

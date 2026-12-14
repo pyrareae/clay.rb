@@ -23,8 +23,12 @@ module Clayrb
     # `ArgumentError`/`RangeError`.
     #
     # Every function needs a current {Context}; element functions also need
-    # to run between {begin_layout} and {end_layout}. Calls in the wrong
-    # state raise {LayoutStateError} instead of crashing clay.
+    # to run between {begin_layout} and {end_layout}, while input and
+    # frame-setup functions ({set_pointer_state}, {update_scroll_containers},
+    # {set_layout_dimensions}, {reset_measure_text_cache},
+    # {set_scroll_position}, {get_scroll_container_data}) must run outside
+    # one. Calls in the wrong state raise {LayoutStateError} instead of
+    # crashing clay or returning half-built data.
     #
     # @example One frame with the raw API
     #   ctx = Clayrb::Core::Context.new(width: 80, height: 24, measure_text: ->(t, _) { [t.size, 1] })
@@ -131,6 +135,8 @@ module Clayrb
       # The returned {Structs::ScrollContainerData} contains a `found` bool that will be true if a scroll element was found with the provided ID.
       # An imperative function that returns true if the pointer position provided by {Raw.set_pointer_state} is within the element with the provided ID's bounding box.
       # This ID can be calculated either with `CLAY_ID`() for string literal IDs, or {Raw.get_element_id} for dynamic strings.
+      #
+      # Only valid outside a layout (before {begin_layout} or after {end_layout}).
       # @param id [Hash, Structs::ElementId] see {Structs::ElementId}
       # @return [Hash] shaped like {Structs::ScrollContainerData}
       # @note C: `Clay_ScrollContainerData Clay_GetScrollContainerData(Clay_ElementId id)`
@@ -207,6 +213,8 @@ module Clayrb
       def self.pointer_over(element_id); end
 
       # Resets Clay's internal text measurement cache. Useful if font mappings have changed or fonts have been reloaded.
+      #
+      # Only valid outside a layout (before {begin_layout} or after {end_layout}).
       # @return [void]
       # @note C: `void Clay_ResetMeasureTextCache(void)`
       def self.reset_measure_text_cache(); end
@@ -225,6 +233,8 @@ module Clayrb
       def self.set_debug_mode_enabled(enabled); end
 
       # Updates the layout dimensions in response to the window or outer container being resized.
+      #
+      # Only valid outside a layout (before {begin_layout} or after {end_layout}).
       # @param dimensions [Hash, Structs::Dimensions, Array, Numeric] see {Structs::Dimensions}
       # @return [void]
       # @note C: `void Clay_SetLayoutDimensions(Clay_Dimensions dimensions)`
@@ -232,6 +242,8 @@ module Clayrb
 
       # Sets the state of the "pointer" (i.e. the mouse or touch) in Clay's internal data. Used for detecting and responding to mouse events in the debug view,
       # as well as for {Raw.hovered} and scroll element handling.
+      #
+      # Only valid outside a layout (before {begin_layout} or after {end_layout}).
       # @param position [Hash, Structs::Vector2, Array, Numeric] see {Structs::Vector2}
       # @param pointer_down [Boolean]
       # @return [void]
@@ -239,15 +251,20 @@ module Clayrb
       def self.set_pointer_state(position, pointer_down); end
 
       # Sets a scroll container's scroll position, e.g. to keep a selection in view or reset scrolling. Takes effect from the next layout (read it back with {get_scroll_offset} inside the element, or {get_scroll_container_data}). clay clamps it to the content on the next scroll update.
+      #
+      # Only valid outside a layout (before {begin_layout} or after {end_layout}).
       # @param element_id [Hash, Structs::ElementId] id of a clip/scroll element from the last layout
       # @param position [Hash, Structs::Vector2, Array] new scroll position; content offsets are negative (`[0, -40]` = scrolled 40 down)
       # @return [Boolean] false if no scroll container with that id exists
+      # @raise LayoutStateError if called between begin_layout and end_layout
       def self.set_scroll_position(element_id, position); end
 
       # Updates the state of Clay's internal scroll data, updating scroll content positions if scrollDelta is non zero, and progressing momentum scrolling.
       # - enableDragScrolling when set to true will enable mobile device like "touch drag" scroll of scroll containers, including momentum scrolling after the touch has ended.
       # - scrollDelta is the amount to scroll this frame on each axis in pixels.
       # - deltaTime is the time in seconds since the last "frame" (scroll update)
+      #
+      # Only valid outside a layout (before {begin_layout} or after {end_layout}).
       # @param enable_drag_scrolling [Boolean]
       # @param scroll_delta [Hash, Structs::Vector2, Array, Numeric] see {Structs::Vector2}
       # @param delta_time [Numeric]

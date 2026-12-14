@@ -12,11 +12,10 @@ module Clayrb
     include Sizing
 
     Raw = Core::Raw
-    ID_CACHE_LIMIT = 10_000
+    ID_CACHE_LIMIT = 10_000 # see UI#element_id
 
     def initialize(ui)
       @ui = ui
-      @id_cache = {}
       @instance_mode = false
       # Lets Declaration resolve named `floating: { parent: }` ids.
       @resolve_id = ->(id) { element_id(id).to_h[:id] }
@@ -42,8 +41,9 @@ module Clayrb
     # internal scroll offset.
     #
     # `hover:` (options Hash or Style) is applied on top while the pointer is
-    # over this element - e.g. `box(:btn, BUTTON, hover: { bg: :blue })`. It
-    # needs an id, and like all clay hit testing it reflects the pointer
+    # over this element, layered like the keyword overrides (so a Style's
+    # partial border keeps the element's width/color; see Style#to_override) -
+    # e.g. `box(:btn, BUTTON, hover: { bg: :blue })`. It needs an id, and like all clay hit testing it reflects the pointer
     # position fed by UI#pointer against the previous frame's layout.
     # (`hovered?` inside the block can only affect children.)
     def box(id = nil, style = nil, scroll: nil, hover: nil, **opts, &block)
@@ -52,9 +52,13 @@ module Clayrb
 
       Raw.open_element
       begin
-        overrides = opts.empty? ? nil : Declaration.element(opts, @resolve_id)
+        overrides = opts.empty? ? nil : Declaration.override(opts, @resolve_id)
         if hover && Raw.pointer_over(element_id(id))
-          extra = hover.is_a?(Style) ? hover.to_declaration : Declaration.element(hover, @resolve_id)
+          extra = case hover
+                  when TextStyle then raise ArgumentError, "hover: expected a Clayrb::Style or Hash, got #{hover.class}"
+                  when Style then hover.to_override
+                  else Declaration.override(hover, @resolve_id)
+                  end
           overrides = overrides ? Declaration.deep_merge(overrides, extra) : extra
         end
         if scroll
@@ -73,14 +77,16 @@ module Clayrb
     end
     alias el box
 
-    # Declares a text element. `style` may be a TextStyle.
+    # Declares a text element. `style` may be a TextStyle or a Hash of text
+    # options; keyword options are applied on top.
     def text(string, style = nil, **opts)
-      overrides = opts.empty? ? nil : Declaration.text(opts)
-      if style
-        Raw.open_text_element(string.to_s, style.to_core, overrides)
-      else
-        Raw.open_text_element(string.to_s, overrides)
-      end
+      config = case style
+               when nil then nil
+               when TextStyle then style.to_core
+               when Hash then Declaration.text(style)
+               else raise ArgumentError, "expected a Clayrb::TextStyle or Hash, got #{style.class}"
+               end
+      Raw.open_text_element(string.to_s, config, opts.empty? ? nil : Declaration.text(opts))
       nil
     end
 
@@ -101,19 +107,28 @@ module Clayrb
     end
 
     # Resolves an id the way box() does. Returns the core element-id hash.
-    def element_id(id) = @ui.element_id(id, @id_cache)
+    def element_id(id) = @ui.element_id(id)
 
     private
 
     # Style (precompiled C struct) as the base, DSL overrides applied on top
     # field by field in C - no per-frame Ruby hash merging.
+    #
+    # Overrides are built with Declaration.override, so a border override without
+    # width:/color: keeps the base's. If the base has no border to keep, the
+    # override introduces one and gets the standalone defaults (width 1, white)
+    # - otherwise it would be 0 wide, i.e. invisible.
     def configure(style, overrides)
-      base = case style
-             when nil then nil
-             when Style then style.to_core
-             when Hash then Declaration.element(style, @resolve_id)
-             else raise ArgumentError, "expected a Clayrb::Style or Hash, got #{style.class}"
-             end
+      base, base_decl = case style
+                        when nil then nil
+                        when TextStyle then raise ArgumentError, "expected a Clayrb::Style or Hash, got #{style.class}"
+                        when Style then [style.to_core, style.to_declaration]
+                        when Hash then [d = Declaration.element(style, @resolve_id), d]
+                        else raise ArgumentError, "expected a Clayrb::Style or Hash, got #{style.class}"
+                        end
+      if overrides && (border = overrides[:border]) && !base_decl&.key?(:border)
+        overrides = overrides.merge(border: Declaration.border_defaults(border))
+      end
       if base && overrides
         Raw.configure_open_element_with(base, overrides)
       else

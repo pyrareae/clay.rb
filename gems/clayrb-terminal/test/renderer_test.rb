@@ -88,6 +88,117 @@ class RendererTest < Minitest::Test
     end
     assert_equal "the quick\nbrown fox\n", r.to_plain(cmds) # 3rd row empty
   end
+
+  SGR = /\e\[[0-9;]*m/
+
+  # Every row of the ANSI output, with the renderer's own SGR codes removed,
+  # must contain no control characters and occupy exactly `width` columns.
+  def assert_full_rows(canvas)
+    canvas.to_ansi.split("\n", -1).each_with_index do |row, y|
+      plain = row.gsub(SGR, "")
+      refute_match(/[\x00-\x1f\x7f\u0080-\u009f]/, plain, "control char in row #{y}: #{plain.inspect}")
+      assert_equal canvas.width, Clayrb::Terminal::Width.of(plain), "row #{y} width: #{plain.inspect}"
+    end
+  end
+
+  CONTROLS = ["\e", "\a", "\r", "\b", "\x00", "\x7f", "\u0085", "\u009b", "\e[2J", "\e]0;pwn\a"].freeze
+
+  def test_control_chars_never_reach_output
+    CONTROLS.each do |c|
+      ["a#{c}b", "日#{c}b"].each do |str|
+        r = renderer(12, 1)
+        canvas = r.draw([text(0, 0, str)])
+        out = canvas.to_ansi
+        assert_equal out.scan(/\e/).length, out.scan(SGR).length, "raw ESC for #{str.inspect}"
+        assert_full_rows(canvas)
+        drawn = canvas.to_plain.rstrip
+        assert_equal r.measure_text(str)[0], Clayrb::Terminal::Width.of(drawn), "measure vs draw for #{str.inspect}"
+        assert_equal drawn, drawn.tr("\x00-\x1f\x7f", ""), str.inspect
+      end
+    end
+  end
+
+  def test_control_chars_render_as_replacement
+    assert_equal "a?b", renderer(6, 1).to_plain([text(0, 0, "a\eb")])
+    assert_equal [3, 1], renderer.measure_text("a\eb")
+    assert_equal [3, 1], renderer.measure_text("a\u009bb")
+    assert_equal "日?b", renderer(6, 1).to_plain([text(0, 0, "日\u009bb")])
+  end
+
+  def test_put_sanitizes_control_chars
+    canvas = Clayrb::Terminal::Canvas.new(3, 1)
+    canvas.put(0, 0, "\e")
+    canvas.put(1, 0, "\u009b")
+    assert_equal "??", canvas.to_plain
+    assert_full_rows(canvas)
+  end
+
+  def test_tabs_expand_consistently
+    r = renderer(12, 1)
+    assert_equal [6, 1], r.measure_text("a\tb")
+    assert_equal "a    b", r.to_plain([text(0, 0, "a\tb")])
+    assert_equal "日    b", r.to_plain([text(0, 0, "日\tb")])
+    assert_equal [7, 1], r.measure_text("日\tb")
+  end
+
+  def test_wide_char_at_clip_edge_becomes_space
+    cmds = [cmd(:scissor_start, 0, 0, 3, 1), text(0, 0, "日本"), cmd(:scissor_end, 0, 0, 0, 0)]
+    canvas = renderer(4, 1).draw(cmds)
+    assert_equal "日", canvas.to_plain
+    assert_equal " ", canvas[2, 0].char
+    assert_full_rows(canvas)
+
+    cmds = [cmd(:scissor_start, 1, 0, 4, 1), text(0, 0, "日本"), cmd(:scissor_end, 0, 0, 0, 0)]
+    canvas = renderer(4, 1).draw(cmds)
+    assert_equal "  本", canvas.to_plain
+    assert_full_rows(canvas)
+  end
+
+  def test_wide_char_at_canvas_edge
+    canvas = renderer(3, 1).draw([text(0, 0, "a日本")])
+    assert_equal "a日", canvas.to_plain
+    assert_full_rows(canvas)
+  end
+
+  def test_overwriting_half_of_wide_char_blanks_other_half
+    # right half
+    canvas = renderer(4, 1).draw([text(0, 0, "日本"), text(1, 0, "x")])
+    assert_equal " x本", canvas.to_plain
+    assert_full_rows(canvas)
+    # left half
+    canvas = renderer(4, 1).draw([text(0, 0, "日本"), text(2, 0, "x")])
+    assert_equal "日x", canvas.to_plain
+    assert_full_rows(canvas)
+    # wide over the halves of two wide chars
+    canvas = renderer(6, 1).draw([text(0, 0, "日本語"), text(1, 0, "中")])
+    assert_equal " 中 語", canvas.to_plain
+    assert_full_rows(canvas)
+    # put and fill
+    canvas = renderer(4, 1).draw([text(0, 0, "日本"), border(1, 0, 1, 1)])
+    assert_full_rows(canvas)
+    canvas = renderer(4, 1).draw([text(0, 0, "日本"), rect(1, 0, 2, 1)])
+    assert_equal "", canvas.to_plain.strip
+    assert_full_rows(canvas)
+    canvas = Clayrb::Terminal::Canvas.new(4, 1)
+    canvas.write(0, 0, "日本")
+    canvas.put(3, 0, "z")
+    assert_equal "日 z", canvas.to_plain
+    assert_full_rows(canvas)
+  end
+
+  def test_put_wide_char_takes_two_cells
+    canvas = Clayrb::Terminal::Canvas.new(3, 1)
+    canvas.put(0, 0, "日")
+    canvas.put(2, 0, "本") # does not fit
+    assert_equal "日", canvas.to_plain
+    assert_full_rows(canvas)
+  end
+
+  def test_rows_full_width_with_mixed_content
+    cmds = [rect(0, 0, 10, 3), text(0, 0, "🙂日x❤️é"), text(9, 1, "日"), border(0, 0, 10, 3),
+            cmd(:scissor_start, 2, 0, 5, 3), text(0, 2, "🚀🚀🚀"), cmd(:scissor_end, 0, 0, 0, 0)]
+    assert_full_rows(renderer(10, 3).draw(cmds))
+  end
 end
 
 class WidthTest < Minitest::Test
@@ -98,5 +209,33 @@ class WidthTest < Minitest::Test
     assert_equal 4, W.of("日本")
     assert_equal 1, W.of("é") # combining accent
     assert_equal 2, W.of("🙂")
+  end
+
+  def test_emoji_widths
+    assert_equal 2, W.of("🚀") # U+1F680 transport
+    assert_equal 2, W.of("🛸") # U+1F6F8
+    assert_equal 2, W.of("🤖") # U+1F916
+    assert_equal 2, W.of("🫠") # U+1FAE0
+    assert_equal 2, W.of("⚡") # U+26A1, East Asian Wide
+    assert_equal 2, W.of("✅") # U+2705
+    assert_equal 2, W.of("⌛")
+    assert_equal 2, W.of("❤️") # U+2764 + VS16 -> emoji presentation
+    assert_equal 2, W.of("1️⃣") # keycap
+    assert_equal 2, W.of("👨‍👩‍👧") # ZWJ sequence is one cluster
+    assert_equal 4, W.of("👍🏽👍")
+  end
+
+  def test_text_symbols_stay_narrow
+    assert_equal 1, W.of("✓") # U+2713
+    assert_equal 1, W.of("★") # U+2605
+    assert_equal 1, W.of("☐")
+    assert_equal 1, W.of("❤") # no VS16: text presentation
+    assert_equal 1, W.of("─")
+  end
+
+  def test_controls
+    assert_equal 3, W.of("a\eb")
+    assert_equal 3, W.of("a\u0085b")
+    assert_equal 6, W.of("a\tb")
   end
 end

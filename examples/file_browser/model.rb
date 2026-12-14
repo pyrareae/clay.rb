@@ -61,12 +61,16 @@ module FileBrowser
       s.valid_encoding? ? s : s.scrub(replacement)
     end
 
+    # C0, DEL, C1, and bidi embedding/override/isolate controls (which can
+    # make a name display reversed, e.g. "exe.txt" shown as "txt.exe").
+    UNPRINTABLE = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/
+
     # Makes arbitrary file names / contents safe to draw: valid UTF-8, no
     # control characters, tabs expanded.
     def printable(str, tab: 4)
       s = scrub(str)
       s = s.gsub("\t", " " * tab) if s.include?("\t")
-      s.gsub(/[\u0000-\u001f\u007f]/, "?")
+      s.gsub(UNPRINTABLE, "?")
     end
   end
 
@@ -207,7 +211,7 @@ module FileBrowser
     def [](i) = @entries[i]
     def empty? = @entries.empty?
     def index_of(name) = @entries.index { |e| e.name == name }
-    def directory_count = @entries.count(&:directory?)
+    attr_reader :directory_count
     def total_bytes = @entries.sum { |e| e.file? ? e.size.to_i : 0 }
 
     private
@@ -227,14 +231,14 @@ module FileBrowser
       sorted.reverse! if @reverse
       dirs, files = sorted.partition(&:directory?)
       @entries = dirs + files
+      @directory_count = dirs.size
     end
   end
 
   # Navigation + selection + scroll state over a Listing. The list scrolls in
   # whole layout units; `row_height` and `view_height` come from the view.
   class Browser
-    attr_reader :listing, :selected, :scroll_y, :history
-    attr_accessor :row_height, :view_height
+    attr_reader :listing, :selected, :scroll_y, :history, :row_height, :view_height
 
     def initialize(path, row_height: 1, view_height: 10, show_hidden: false)
       @row_height = row_height
@@ -346,6 +350,11 @@ module FileBrowser
       clamp_scroll
     end
 
+    def row_height=(h)
+      @row_height = h
+      clamp_scroll
+    end
+
     def ensure_visible
       top = @selected * @row_height
       bottom = top + @row_height
@@ -358,14 +367,22 @@ module FileBrowser
     end
 
     # Breadcrumb segments: [[label, path], ...] from "/" down to cwd.
-    # Split as bytes: String#split raises on invalid UTF-8.
+    # Split as bytes: String#split raises on invalid UTF-8. Cached per path:
+    # the view and click handling ask for them every frame.
     def breadcrumbs
-      parts = path.b.split("/").reject(&:empty?).map { |p| p.force_encoding(path.encoding) }
-      acc = ""
-      [["/", "/"]] + parts.map { |p| [Format.printable(p), (acc = "#{acc}/#{p}")] }
+      return @breadcrumbs[1] if @breadcrumbs && @breadcrumbs[0].equal?(path)
+
+      @breadcrumbs = [path, build_breadcrumbs]
+      @breadcrumbs[1]
     end
 
     private
+
+    def build_breadcrumbs
+      parts = path.b.split("/").reject(&:empty?).map { |p| p.force_encoding(path.encoding) }
+      acc = ""
+      [["/", "/"]] + parts.map { |p| [Format.printable(p), (acc = "#{acc}/#{p}")] }.freeze
+    end
 
     def clamp_scroll
       @scroll_y = @scroll_y.clamp(0, max_scroll).to_f
@@ -486,12 +503,15 @@ module FileBrowser
       @kind = :text
       raw = data.split("\n", -1)
       raw.pop if raw.last == "" # trailing newline
-      @truncated = data.bytesize >= SNIFF_BYTES || raw.size > MAX_LINES
+      # Read to the end? (A file exactly SNIFF_BYTES long fills the buffer but
+      # isn't cut off.)
+      whole = data.bytesize < SNIFF_BYTES || @entry.size.to_i <= data.bytesize
+      @truncated = !whole || raw.size > MAX_LINES
       @lines = raw.first(MAX_LINES).map do |line|
         line = Format.printable(line.chomp("\r"))
         line.length > MAX_LINE_CHARS ? "#{line[0, MAX_LINE_CHARS]}..." : line
       end
-      @line_count = data.bytesize < SNIFF_BYTES ? raw.size : count_lines
+      @line_count = whole ? Preview.line_count(data) : count_lines
     end
 
     def binary?(data)
@@ -505,17 +525,26 @@ module FileBrowser
 
     MAX_COUNT_BYTES = 32 * 1024 * 1024
 
-    # nil when the file is too big to count on the UI thread.
+    # Lines in `data`: one per "\n", plus an unterminated last line.
+    def self.line_count(data)
+      n = data.count("\n")
+      data.empty? || data.end_with?("\n") ? n : n + 1
+    end
+
+    # Same count for the whole file, streamed; nil when the file is too big to
+    # count on the UI thread.
     def count_lines
       return nil if @entry.size.to_i > MAX_COUNT_BYTES
 
       n = 0
+      last = nil
       File.open(@entry.path, "rb") do |f|
         while (chunk = f.read(1 << 20))
           n += chunk.count("\n")
+          last = chunk[-1]
         end
       end
-      n
+      last.nil? || last == "\n" ? n : n + 1
     end
   end
 

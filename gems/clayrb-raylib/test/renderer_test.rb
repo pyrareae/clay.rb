@@ -58,6 +58,43 @@ class RaylibRendererTest < Minitest::Test
     assert_equal 255, color.a, "unset text color falls back to opaque black"
   end
 
+  def clip(x, y, w, h) = cmd(:scissor_start, nil, { x: x, y: y, width: w, height: h })
+
+  def scissor_calls = @gl.calls.select { |c| %i[BeginScissorMode EndScissorMode].include?(c[0]) }
+
+  def test_nested_clips_intersect_and_restore_the_outer_clip
+    @renderer.render([clip(10, 10, 100, 100), clip(50, 0, 100, 40), cmd(:scissor_end), cmd(:scissor_end)])
+    assert_equal [[:BeginScissorMode, 10, 10, 100, 100],
+                  [:BeginScissorMode, 50, 10, 60, 30],   # intersected with the outer clip
+                  [:BeginScissorMode, 10, 10, 100, 100], # inner end re-applies the outer clip
+                  [:EndScissorMode]], scissor_calls
+  end
+
+  def test_nested_clip_rounds_like_a_single_clip
+    @renderer.render([clip(0.4, 0.6, 200.2, 200.2), clip(1.4, 2.6, 100, 50), cmd(:scissor_end), cmd(:scissor_end)])
+    assert_equal [:BeginScissorMode, 1, 3, 100, 50], scissor_calls[1]
+  end
+
+  def test_disjoint_clips_give_an_empty_scissor
+    @renderer.render([clip(0, 0, 10, 10), clip(50, 50, 10, 10), cmd(:scissor_end), cmd(:scissor_end)])
+    _, x, y, w, h = scissor_calls[1]
+    assert_equal [0, 0], [w, h]
+    assert_equal [50, 50], [x, y]
+  end
+
+  def test_unbalanced_scissor_end_is_harmless
+    @renderer.render([cmd(:scissor_end), clip(0, 0, 10, 10), cmd(:scissor_end), cmd(:scissor_end)])
+    assert_equal %i[EndScissorMode BeginScissorMode EndScissorMode EndScissorMode], @gl.names
+  end
+
+  def test_each_render_starts_with_an_empty_clip_stack
+    @renderer.render([clip(0, 0, 10, 10)]) # left open
+    @renderer.render([clip(20, 20, 30, 30), cmd(:scissor_end)])
+    assert_equal [[:BeginScissorMode, 0, 0, 10, 10],
+                  [:BeginScissorMode, 20, 20, 30, 30],
+                  [:EndScissorMode]], scissor_calls
+  end
+
   def test_image_requires_texture
     data = { image: { image_data: "not a texture", background_color: COLOR, corner_radius: NO_RADIUS } }
     @renderer.render([cmd(:image, data)])

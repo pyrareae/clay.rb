@@ -41,7 +41,9 @@ module FileBrowser
       "\e[A" => :up, "\e[B" => :down, "\e[C" => :right, "\e[D" => :left,
       "\e[5~" => :page_up, "\e[6~" => :page_down, "\e[H" => :home, "\e[F" => :end,
       "\e[1~" => :home, "\e[4~" => :end, "\r" => :enter, "\n" => :enter,
-      "\x7f" => :backspace, "\e[1;3A" => :parent, "\e[15~" => :reload
+      # Terminals send Backspace as DEL or ^H (so Ctrl+H can't toggle hidden
+      # files here: "." does, see #apply).
+      "\x7f" => :backspace, "\b" => :backspace, "\e[1;3A" => :parent, "\e[15~" => :reload
     }.freeze
 
     def live(path)
@@ -82,15 +84,19 @@ module FileBrowser
     # counts as a lone Esc keypress.
     ESC_TIMEOUT = 0.04
 
-    def read_input(parser)
-      $stdin.wait_readable
+    # Blocks until there's input. stdin at EOF (e.g. the terminal went away)
+    # quits: it would stay readable forever with nothing to read.
+    def read_input(parser, io = $stdin)
+      io.wait_readable
       events = []
       loop do
-        buf = $stdin.read_nonblock(64, exception: false)
+        buf = io.read_nonblock(64, exception: false)
+        return events.concat(parser.flush, [[:quit]]) if buf.nil?
+
         events.concat(parser.feed(buf)) if buf.is_a?(String)
         return events unless parser.pending?
         # A sequence split across reads: give the rest a moment to arrive.
-        return events.concat(parser.flush) unless $stdin.wait_readable(ESC_TIMEOUT)
+        return events.concat(parser.flush) unless io.wait_readable(ESC_TIMEOUT)
       end
     end
 
@@ -131,7 +137,6 @@ module FileBrowser
             case ch
             when "q", "\u0003" then events << [:quit]
             when "\e" then nil # Esc + something else, e.g. Alt+key: ignored
-            when "\u0008" then events << [:key, :toggle_hidden]
             else events << [:char, ch] if ch.valid_encoding? && ch.match?(/[[:print:]]/)
             end
           end
@@ -167,31 +172,63 @@ module FileBrowser
       apply(app, events)
     end
 
-    # Returns false to quit.
+    # Clay multiplies wheel deltas by 10; one notch scrolls App::WHEEL_ROWS
+    # rows (1 cell each), like the file list.
+    CLAY_WHEEL = App::WHEEL_ROWS / 10.0
+
+    # Applies one frame's worth of input; returns false to quit.
+    # "." toggles hidden files (as in nnn) unless it continues a name being
+    # typed, so typeahead for "foo.txt" still works.
     def apply(app, events)
+      state = { wheel: 0.0 }
       events.each do |type, *args|
         case type
         when :quit then return false
-        when :mouse then mouse(app, *args)
+        when :mouse then mouse(app, state, *args)
         when :key then app.key(args[0])
-        when :char then app.type_char(args[0])
+        when :char
+          args[0] == "." && !app.typing? ? app.key(:toggle_hidden) : app.type_char(args[0])
         end
       end
       true
+    ensure
+      scroll_clay(app.ui, state) if state
     end
 
     # SGR coordinates are 1-based cells. Clay hit tests with inclusive edges,
     # so aim at the cell's center or a click lands on two adjacent rows.
-    def mouse(app, button, col, row, press)
+    def mouse(app, state, button, col, row, press)
       x = col - 0.5
       y = row - 0.5
-      app.ui.pointer(x, y, down: press && button.zero?)
+      down = press && button.zero?
+      app.ui.pointer(x, y, down: down)
+      state[:pointer] = [x, y, down]
       case button
       when 0 then app.pointer(x, y, pressed: press, released: !press)
-      when 64 then app.wheel(1)
-      when 65 then app.wheel(-1)
+      when 64, 65
+        notches = button == 64 ? 1 : -1
+        app.wheel(notches) # our virtualized list, if the pointer is over it
+        state[:wheel] += notches * CLAY_WHEEL
+        state[:wheel_at] = [x, y]
       end
-      app.ui.pointer(x, y, down: false) unless press
+      return if press
+
+      app.ui.pointer(x, y, down: false)
+      state[:pointer] = [x, y, false]
+    end
+
+    # Clay scroll containers (the text preview) take the wheel too. Clay only
+    # handles one scroll update per layout (a second one before the next
+    # layout is lost), so the notches of a batch are summed and fed once,
+    # with the pointer where the wheel turned; then the pointer is put back.
+    def scroll_clay(ui, state)
+      return if state[:wheel].zero?
+
+      x, y = state[:wheel_at]
+      moved = state[:pointer] != [x, y, false]
+      ui.pointer(x, y, down: false) if moved
+      ui.scroll(0, state[:wheel], dt: 0)
+      ui.pointer(*state[:pointer][0, 2], down: state[:pointer][2]) if moved
     end
   end
 end

@@ -38,13 +38,16 @@ module Clayrb
     end
 
     # Builds one frame. Returns Clayrb::Core::RenderCommands (valid until the
-    # next #layout call).
+    # next #layout call). Raises Core::LayoutError if clay reported errors.
     def layout(&block)
       raise ArgumentError, "layout needs a block" unless block
 
       @context.layout { @builder.__frame(block) }
+    rescue Core::LayoutError => e
+      raise name_floating_parents(e)
     end
 
+    # Call outside #layout, like #pointer, #scroll and #reset_measure_cache.
     def resize(width, height)
       @width = width
       @height = height
@@ -63,6 +66,8 @@ module Clayrb
     end
 
     # Layout results from the last frame, e.g. ui.bounds(:sidebar) => {x:, y:, width:, height:}
+    # Also usable inside #layout, where it still reports the previous frame
+    # (an element first declared this frame reads as zero-sized until then).
     def bounds(id)
       data = with_context { Raw.get_element_data(element_id(id)) }
       data[:found] ? data[:bounding_box] : nil
@@ -78,7 +83,8 @@ module Clayrb
 
     # Scroll position of a scroll container from the last frame, e.g.
     # `{x: 0.0, y: -40.0}` (content offsets are negative), or nil if there's no
-    # scroll container with that id.
+    # scroll container with that id. Call it outside #layout (raises
+    # Core::LayoutStateError inside one, where clay's lookup is unreliable).
     # @param id [Symbol, String, Array] element id, as given to `box`
     # @return [Hash, nil]
     def scroll_position(id)
@@ -87,7 +93,8 @@ module Clayrb
     end
 
     # Moves a scroll container (an element declared with `scroll:`). Omitted
-    # axes keep their current position. Takes effect on the next #layout.
+    # axes keep their current position. Takes effect on the next #layout;
+    # call it outside #layout (raises Core::LayoutStateError inside one).
     # @example Keep row 12 in view (rows 1 unit tall)
     #   ui.scroll_to(:list, y: -12)
     # @param id [Symbol, String, Array] element id, as given to `box`
@@ -115,11 +122,13 @@ module Clayrb
     # Symbol/String -> clay id; [name, Integer] -> indexed id (CLAY_IDI);
     # any other Array (e.g. [:header, :name], [:cell, 3, :size]) -> an id
     # from its parts joined with "/". Returns a
-    # precompiled Core::Structs::ElementId (cached), or passes a Hash/struct
-    # through.
-    def element_id(id, cache = @id_cache)
+    # precompiled Core::Structs::ElementId (cached, in one cache shared with
+    # the Builder; cleared past Builder::ID_CACHE_LIMIT entries so per-frame
+    # ids can't grow it without bound), or passes a Hash/struct through.
+    def element_id(id)
       return id if id.is_a?(Hash) || id.is_a?(Core::Struct)
 
+      cache = @id_cache
       cache[id] || begin
         cache.clear if cache.size > Builder::ID_CACHE_LIMIT
         hash = with_context do
@@ -141,6 +150,24 @@ module Clayrb
     end
 
     private
+
+    # Errors about a missing floating parent carry its numeric :parent_id;
+    # add the name it was given (`floating: { parent: :sidebar }`), if known,
+    # to them and to the exception's message.
+    def name_floating_parents(error)
+      message = error.message
+      error.errors.each do |err|
+        next unless (parent = err[:parent_id])
+
+        name, = @id_cache.find { |_, id| id.to_h[:id] == parent }
+        next unless name
+
+        err[:parent_name] = name
+        err[:message] = err[:message].sub("element id #{parent}", "element id #{parent} (#{name.inspect})")
+        message = message.sub("element id #{parent},", "element id #{parent} (#{name.inspect}),")
+      end
+      message == error.message ? error : error.exception(message)
+    end
 
     def with_context
       @context.make_current unless @context.current?

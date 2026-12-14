@@ -1865,7 +1865,7 @@ static VALUE clayrb_fn_min_memory_size(VALUE self) {
 
 static VALUE clayrb_fn_set_pointer_state(VALUE self, VALUE a0, VALUE a1) {
     (void)self;
-    clayrb_require_context();
+    clayrb_require_no_layout();
     Clay_Vector2 p0;
     memset(&p0, 0, sizeof(p0));
     clayrb_from_ruby_Clay_Vector2(a0, &p0);
@@ -1879,7 +1879,7 @@ static VALUE clayrb_fn_set_pointer_state(VALUE self, VALUE a0, VALUE a1) {
 
 static VALUE clayrb_fn_update_scroll_containers(VALUE self, VALUE a0, VALUE a1, VALUE a2) {
     (void)self;
-    clayrb_require_context();
+    clayrb_require_no_layout();
     bool p0;
     memset(&p0, 0, sizeof(p0));
     p0 = RTEST(a0);
@@ -1905,7 +1905,7 @@ static VALUE clayrb_fn_get_scroll_offset(VALUE self) {
 
 static VALUE clayrb_fn_set_layout_dimensions(VALUE self, VALUE a0) {
     (void)self;
-    clayrb_require_context();
+    clayrb_require_no_layout();
     Clay_Dimensions p0;
     memset(&p0, 0, sizeof(p0));
     clayrb_from_ruby_Clay_Dimensions(a0, &p0);
@@ -1971,7 +1971,7 @@ static VALUE clayrb_fn_pointer_over(VALUE self, VALUE a0) {
 
 static VALUE clayrb_fn_get_scroll_container_data(VALUE self, VALUE a0) {
     (void)self;
-    clayrb_require_context();
+    clayrb_require_no_layout();
     Clay_ElementId p0;
     memset(&p0, 0, sizeof(p0));
     clayrb_from_ruby_Clay_ElementId(a0, &p0);
@@ -2028,7 +2028,7 @@ static VALUE clayrb_fn_get_max_measure_text_cache_word_count(VALUE self) {
 
 static VALUE clayrb_fn_reset_measure_text_cache(VALUE self) {
     (void)self;
-    clayrb_require_context();
+    clayrb_require_no_layout();
     Clay_ResetMeasureTextCache();
     clayrb_after_call();
     return Qnil;
@@ -2050,7 +2050,7 @@ static VALUE clayrb_fn_configure_open_element(VALUE self, VALUE a0) {
     Clay_ElementDeclaration p0;
     memset(&p0, 0, sizeof(p0));
     clayrb_from_ruby_Clay_ElementDeclaration(a0, &p0);
-    clayrb_before_configure();
+    clayrb_before_configure(&p0);
     Clay__ConfigureOpenElement(p0);
     clayrb_after_configure();
     clayrb_after_call();

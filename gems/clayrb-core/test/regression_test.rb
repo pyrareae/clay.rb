@@ -71,4 +71,70 @@ class RegressionTest < Minitest::Test
     assert_equal 0.0, row4[:bounding_box][:y], "scrolled down 4 rows"
     assert_equal false, Raw.set_scroll_position(Raw.hash_string("nope", 0, 0), [0, 0])
   end
+
+  # A frame with a floating "tip" attached by id to "anchor" (which sits below
+  # `filler` 1-unit rows), declared before or after it.
+  def floating_frame(order, filler: 3, anchor: true, clip: :none)
+    @ctx.layout do
+      element(layout: { sizing: { width: grow, height: grow }, layout_direction: :top_to_bottom }) do
+        filler.times { element(layout: { sizing: { width: fixed(1), height: fixed(1) } }) }
+        tip = lambda do
+          element(id: Raw.hash_string("tip", 0, 0), layout: { sizing: { width: fixed(2), height: fixed(1) } },
+                  floating: { attach_to: :element_with_id, parent_id: Raw.hash_string("anchor", 0, 0)[:id],
+                              offset: [1, 1], clip_to: clip })
+        end
+        anchor_box = -> { element(id: Raw.hash_string("anchor", 0, 0), layout: { sizing: { width: fixed(5), height: fixed(3) } }) }
+        order == :tip_first ? (tip.call; anchor_box.call if anchor) : (anchor_box.call if anchor; tip.call)
+      end
+    end
+  end
+
+  def tip_position = Raw.get_element_data(Raw.hash_string("tip", 0, 0))[:bounding_box].values_at(:x, :y)
+
+  # Issue: a floating element attached to an element id declared *later* in
+  # the frame raised "floating_container_parent_not_found" on the first frame
+  # and an "internal_error ... out of bounds array access" afterwards (clay
+  # looked the parent up through the previous frame's hash map entry).
+  def test_floating_parent_declared_after_its_floating_child
+    [3, 3, 0, 5].each do |filler| # first frame, same frame again, parent at lower / higher index
+      floating_frame(:tip_first, filler: filler)
+      assert_empty @ctx.errors
+      assert_equal [1.0, filler + 1.0], tip_position, "positioned against this frame's parent (filler #{filler})"
+    end
+    floating_frame(:anchor_first, filler: 2)
+    assert_equal [1.0, 3.0], tip_position
+  end
+
+  # Issue: a parent that existed in an earlier frame but not this one was
+  # silently used (stale position and dimensions); one never declared gave
+  # clay's error without saying which id.
+  def test_floating_parent_missing_this_frame
+    [false, true].each do |existed_before|
+      @ctx = new_context.tap { |c| c.raise_errors = false }
+      floating_frame(:anchor_first) if existed_before
+      floating_frame(:tip_first, anchor: false)
+      anchor = Raw.hash_string("anchor", 0, 0)[:id]
+      assert_equal [{ type: :floating_container_parent_not_found, parent_id: anchor,
+                      message: "floating element attaches to element id #{anchor}, which wasn't declared this frame" }],
+                   @ctx.errors
+    end
+    @ctx.raise_errors = true
+    err = assert_raises(Clayrb::Core::LayoutError) { floating_frame(:tip_first, anchor: false) }
+    assert_match(/attaches to element id \d+, which wasn't declared this frame/, err.message)
+    floating_frame(:tip_first) # the context is still usable
+    assert_empty @ctx.errors
+  end
+
+  # clip_to: :attached_parent needs the parent's clip when the floating
+  # element is configured, so there the parent must come first.
+  def test_floating_clip_to_attached_parent_needs_the_parent_first
+    @ctx.raise_errors = false
+    2.times do
+      floating_frame(:tip_first, clip: :attached_parent)
+      assert_equal [:floating_container_parent_not_found], @ctx.errors.map { |e| e[:type] }
+      assert_match(/hasn't been declared yet this frame; declare the parent before it/, @ctx.errors[0][:message])
+    end
+    floating_frame(:anchor_first, clip: :attached_parent)
+    assert_empty @ctx.errors
+  end
 end

@@ -1751,6 +1751,17 @@ Clay_LayoutElementHashMapItem *Clay__GetHashMapItem(uint32_t id) {
     return &Clay_LayoutElementHashMapItem_DEFAULT;
 }
 
+// clayrb patch (vendor/patches/0002-floating-parent-this-frame.patch): the hash
+// map keeps items from earlier frames, whose layoutElement points at whatever
+// now occupies that slot of this frame's element array. A floating element's
+// parent only counts if it was declared during the current layout
+// (Clay__AddHashMapItem stamps those with generation + 1).
+Clay_LayoutElementHashMapItem *Clay__GetHashMapItemDeclaredThisFrame(uint32_t id) {
+    Clay_Context* context = Clay_GetCurrentContext();
+    Clay_LayoutElementHashMapItem *item = Clay__GetHashMapItem(id);
+    return item->generation > context->generation ? item : &Clay_LayoutElementHashMapItem_DEFAULT;
+}
+
 Clay_ElementId Clay__GenerateIdForAnonymousElement(Clay_LayoutElement *openLayoutElement) {
     Clay_Context* context = Clay_GetCurrentContext();
     Clay_LayoutElement *parentElement = Clay_LayoutElementArray_Get(&context->layoutElements, Clay__int32_tArray_GetValue(&context->openLayoutElementStack, context->openLayoutElementStack.length - 2));
@@ -2078,12 +2089,19 @@ void Clay__ConfigureOpenElementPtr(const Clay_ElementDeclaration *declaration) {
                     clipElementId = Clay__int32_tArray_GetValue(&context->openClipElementStack, (int)context->openClipElementStack.length - 1);
                 }
             } else if (declaration->floating.attachTo == CLAY_ATTACH_TO_ELEMENT_WITH_ID) {
-                Clay_LayoutElementHashMapItem *parentItem = Clay__GetHashMapItem(floatingConfig.parentId);
+                // clayrb patch (0002): look the parent up among this frame's
+                // elements only. Its size and position are read at end of
+                // layout, so it may still be declared later this frame (a
+                // missing parent is reported then) - unless the parent's clip
+                // is needed now.
+                Clay_LayoutElementHashMapItem *parentItem = Clay__GetHashMapItemDeclaredThisFrame(floatingConfig.parentId);
                 if (parentItem == &Clay_LayoutElementHashMapItem_DEFAULT) {
-                    context->errorHandler.errorHandlerFunction(CLAY__INIT(Clay_ErrorData) {
-                            .errorType = CLAY_ERROR_TYPE_FLOATING_CONTAINER_PARENT_NOT_FOUND,
-                            .errorText = CLAY_STRING("A floating element was declared with a parentId, but no element with that ID was found."),
-                            .userData = context->errorHandler.userData });
+                    if (declaration->floating.clipTo != CLAY_CLIP_TO_NONE) {
+                        context->errorHandler.errorHandlerFunction(CLAY__INIT(Clay_ErrorData) {
+                                .errorType = CLAY_ERROR_TYPE_FLOATING_CONTAINER_PARENT_NOT_FOUND,
+                                .errorText = CLAY_STRING("A floating element with clipTo = CLAY_CLIP_TO_ATTACHED_PARENT was declared before its parentId element; declare the parent first so its clip is known."),
+                                .userData = context->errorHandler.userData });
+                    }
                 } else {
                     clipElementId = Clay__int32_tArray_GetValue(&context->layoutElementClipElementIds, (int32_t)(parentItem->layoutElement - context->layoutElements.internalArray));
                 }
@@ -2227,7 +2245,8 @@ void Clay__SizeContainersAlongAxis(bool xAxis) {
         // Size floating containers to their parents
         if (Clay__ElementHasConfig(rootElement, CLAY__ELEMENT_CONFIG_TYPE_FLOATING)) {
             Clay_FloatingElementConfig *floatingElementConfig = Clay__FindElementConfigWithType(rootElement, CLAY__ELEMENT_CONFIG_TYPE_FLOATING).floatingElementConfig;
-            Clay_LayoutElementHashMapItem *parentItem = Clay__GetHashMapItem(floatingElementConfig->parentId);
+            // clayrb patch (0002): only a parent declared this frame
+            Clay_LayoutElementHashMapItem *parentItem = Clay__GetHashMapItemDeclaredThisFrame(floatingElementConfig->parentId);
             if (parentItem && parentItem != &Clay_LayoutElementHashMapItem_DEFAULT) {
                 Clay_LayoutElement *parentLayoutElement = parentItem->layoutElement;
                 if (rootElement->layoutConfig->sizing.width.type == CLAY__SIZING_TYPE_GROW) {
@@ -2625,10 +2644,18 @@ void Clay__CalculateFinalLayout(void) {
         Clay__LayoutElementTreeRoot *root = Clay__LayoutElementTreeRootArray_Get(&context->layoutElementTreeRoots, rootIndex);
         Clay_LayoutElement *rootElement = Clay_LayoutElementArray_Get(&context->layoutElements, (int)root->layoutElementIndex);
         Clay_Vector2 rootPosition = CLAY__DEFAULT_STRUCT;
-        Clay_LayoutElementHashMapItem *parentHashMapItem = Clay__GetHashMapItem(root->parentId);
+        // clayrb patch (0002): only a parent declared this frame (a stale item
+        // would position the element against an earlier frame's bounding box)
+        Clay_LayoutElementHashMapItem *parentHashMapItem = Clay__GetHashMapItemDeclaredThisFrame(root->parentId);
         // Position root floating containers
         if (Clay__ElementHasConfig(rootElement, CLAY__ELEMENT_CONFIG_TYPE_FLOATING) && parentHashMapItem) {
             Clay_FloatingElementConfig *config = Clay__FindElementConfigWithType(rootElement, CLAY__ELEMENT_CONFIG_TYPE_FLOATING).floatingElementConfig;
+            if (parentHashMapItem == &Clay_LayoutElementHashMapItem_DEFAULT && config->attachTo == CLAY_ATTACH_TO_ELEMENT_WITH_ID) {
+                context->errorHandler.errorHandlerFunction(CLAY__INIT(Clay_ErrorData) {
+                        .errorType = CLAY_ERROR_TYPE_FLOATING_CONTAINER_PARENT_NOT_FOUND,
+                        .errorText = CLAY_STRING("A floating element was declared with a parentId, but no element with that ID was declared this frame."),
+                        .userData = context->errorHandler.userData });
+            }
             Clay_Dimensions rootDimensions = rootElement->dimensions;
             Clay_BoundingBox parentBoundingBox = parentHashMapItem->boundingBox;
             // Set X position

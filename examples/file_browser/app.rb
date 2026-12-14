@@ -40,6 +40,7 @@ module FileBrowser
     DOUBLE_CLICK_S = 0.4
     SETTLE_S = 0.08 # don't decode images while the selection is flying past
     WHEEL_ROWS = 3
+    TYPEAHEAD_S = 1.0 # typed characters within this long extend the search
 
     attr_reader :browser, :metrics, :stats, :ui, :media, :truncator
 
@@ -96,7 +97,6 @@ module FileBrowser
       return nil unless entry
       return @preview if @preview && @preview.entry.equal?(entry)
 
-      @ui.scroll_to(:text_view, x: 0, y: 0) # new file: start at the top
       @preview = Preview.for(entry)
     end
 
@@ -109,7 +109,17 @@ module FileBrowser
       @media.fetch(preview)
     end
 
-    def info_rows = FileInfo.rows(selected_entry, preview)
+    # Info panel rows, rebuilt only when the selected entry or its preview
+    # changes (both are replaced on navigate / reload / toggle hidden).
+    def info_rows
+      entry = selected_entry
+      prev = preview
+      c = @info_cache
+      return c[2] if c && c[0].equal?(entry) && c[1].equal?(prev)
+
+      @info_cache = [entry, prev, FileInfo.rows(entry, prev).freeze]
+      @info_cache[2]
+    end
 
     # Scrollbar thumb [top, height] in layout units, or nil if everything fits.
     def thumb
@@ -149,11 +159,14 @@ module FileBrowser
     # Printable characters jump to matching names (typeahead).
     def type_char(char)
       t = now
-      @typeahead = +"" if t - @typeahead_at > 1.0
+      @typeahead = +"" if t - @typeahead_at > TYPEAHEAD_S
       @typeahead_at = t
       @typeahead << char
       @browser.find_prefix(@typeahead)
     end
+
+    # In the middle of typing a name (typeahead)?
+    def typing? = !@typeahead.empty? && now - @typeahead_at <= TYPEAHEAD_S
 
     # Call after ui.pointer(x, y, ...) so clay's hover state is current.
     # `pressed`/`released` are edge events this frame; `down` is the level.
@@ -204,6 +217,9 @@ module FileBrowser
 
       @last_selection_key = key
       @selection_changed_at = now
+      # New file: start the text preview at the top. Runs before the layout
+      # because scroll positions can only be set outside one.
+      @ui.scroll_to(:text_view, x: 0, y: 0)
     end
 
     def click(_x, y)

@@ -3,6 +3,7 @@
 require_relative "test_helper"
 require "tmpdir"
 require "open3"
+require "timeout"
 require_relative "../../examples/file_browser/terminal_main"
 
 # Model tests for examples/file_browser (plain Ruby, no window) plus headless
@@ -49,12 +50,19 @@ module FileBrowserFixture
     dir
   end
 
-  # Undo chmod 000 (tests lock things) so the tmpdir can be removed.
+  # Undo chmod 000 (tests lock things) so the tmpdir can be removed. Top
+  # down: a locked directory has to be opened up before it can be listed.
   def remove_fixture(dir)
-    Dir.glob("**/*", File::FNM_DOTMATCH, base: dir).each do |rel|
-      path = File.join(dir, rel)
-      File.chmod(0o755, path) unless File.symlink?(path)
+    unlock = lambda do |path|
+      File.chmod(0o755, path)
+      Dir.each_child(path) do |name|
+        child = File.join(path, name)
+        next if File.symlink?(child)
+
+        File.directory?(child) ? unlock.(child) : File.chmod(0o644, child)
+      end
     end
+    unlock.(dir)
     FileUtils.remove_entry(dir)
   end
 end
@@ -86,6 +94,9 @@ class FileBrowserFormatTest < Minitest::Test
     assert_equal "bell?", F.printable("bell\a")
     assert_equal "caf?", F.printable("caf\xE9".b)
     assert_equal "üñí", F.printable("üñí")
+    assert_equal "c1??", F.printable("c1\u0085\u009b")
+    assert_equal "a?b?c?d?", F.printable("a\u202eb\u202ac\u2066d\u2069")
+    assert_equal "\u2029\u00a0", F.printable("\u2029\u00a0")
   end
 
   def test_error_drops_unbreakable_path
@@ -126,6 +137,28 @@ class FileBrowserModelTest < Minitest::Test
     assert_equal 3, l.directory_count
     l.show_hidden = true
     assert_equal %w[.hidden_dir alpha alpha_link Beta .dotfile], names(l).first(5)
+    assert_equal 4, l.directory_count
+    l.sort_by!(:size)
+    assert_equal 4, l.directory_count
+    l.show_hidden = false
+    assert_equal 3, l.directory_count
+  end
+
+  def test_model_loads_without_warnings
+    model = File.expand_path("../../examples/file_browser/model.rb", __dir__)
+    _out, err, status = Open3.capture3(RbConfig.ruby, "-w", "-e", "require ARGV[0]", model)
+    assert status.success?, err
+    assert_empty err
+  end
+
+  def test_row_height_change_clamps_scroll
+    50.times { |i| File.write(File.join(@dir, format("f%03d.txt", i)), "") }
+    b = FileBrowser::Browser.new(@dir, row_height: 2, view_height: 20)
+    b.end!
+    assert_equal b.max_scroll, b.scroll_y
+    b.row_height = 1
+    assert_equal b.max_scroll, b.scroll_y
+    assert_operator b.scroll_y, :<=, b.content_height - b.view_height
   end
 
   def test_sort_by_size_and_mtime_toggles_direction
@@ -206,6 +239,11 @@ class FileBrowserModelTest < Minitest::Test
     assert_equal ["/", "/"], crumbs.first
     assert_equal ["alpha", File.join(@dir, "alpha")], crumbs.last
     assert_equal crumbs.size - 1, File.join(@dir, "alpha").count("/")
+    assert_same crumbs, b.breadcrumbs, "cached while the path stays"
+    b.parent
+    assert_equal [File.basename(@dir), @dir], b.breadcrumbs.last
+    b.reload
+    assert_equal [File.basename(@dir), @dir], b.breadcrumbs.last
   end
 
   def test_keyboard_movement_clamps_and_keeps_selection_visible
@@ -304,6 +342,31 @@ class FileBrowserModelTest < Minitest::Test
     jpg = preview("photo.jpg")
     assert_equal [300, 120], jpg.dimensions
     assert_match(/not supported/, jpg.message)
+  end
+
+  def test_line_count_with_and_without_trailing_newline
+    sniff = FileBrowser::Preview::SNIFF_BYTES
+    line = "#{'x' * 99}\n" # 100 bytes
+    big = line * ((sniff / 100) + 10) # bigger than the sniff buffer: counted by streaming
+    {
+      "empty.txt" => ["", 0], "one.txt" => ["a", 1], "one_nl.txt" => ["a\n", 1], "two.txt" => ["a\nb", 2],
+      "blank.txt" => ["\n\n", 2], "big.txt" => [big, big.count("\n")], "big_open.txt" => ["#{big}tail", big.count("\n") + 1]
+    }.each do |name, (data, lines)|
+      File.write(File.join(@dir, name), data)
+      assert_equal lines, preview(name).line_count, name
+    end
+    assert preview("big.txt").truncated
+  end
+
+  def test_file_exactly_the_sniff_size_is_not_truncated
+    sniff = FileBrowser::Preview::SNIFF_BYTES
+    File.write(File.join(@dir, "exact.txt"), "#{'y' * 1023}\n" * (sniff / 1024))
+    p = preview("exact.txt")
+    assert_equal sniff, File.size(File.join(@dir, "exact.txt"))
+    refute p.truncated
+    assert_equal sniff / 1024, p.line_count
+    File.write(File.join(@dir, "over.txt"), "#{'y' * sniff}z")
+    assert preview("over.txt").truncated
   end
 
   def test_long_text_preview_is_truncated
@@ -629,7 +692,10 @@ class FileBrowserLayoutTest < Minitest::Test
     assert_equal File.join(@dir, "alpha"), @app.browser.path
     main.handle_input(@app, "\x7f")
     assert_equal @dir, @app.browser.path
-    main.handle_input(@app, "\x08")
+    main.handle_input(@app, "\e[H\r\x08") # many terminals send ^H for Backspace
+    assert_equal @dir, @app.browser.path
+    refute @app.browser.show_hidden?
+    main.handle_input(@app, ".")
     assert @app.browser.show_hidden?
     frame
     box = @ui.bounds([:row, 4])
@@ -654,20 +720,111 @@ class FileBrowserLayoutTest < Minitest::Test
     input = "\e[<65;10;5M\e[<64;10;5M\e[Bx\e[1;3A\e[99zé".b
     whole = InputRecorder.new
     assert main.handle_input(whole, input)
+    # The two wheel notches cancel out: no clay scroll.
     assert_equal %i[pointer wheel pointer wheel key type_char key type_char], whole.calls.map(&:first)
+    # Clay scroll input is batched per call, so it's compared as a total.
+    without_scroll = ->(calls) { calls.reject { _1[0] == :scroll } }
+    scrolled = ->(calls) { calls.select { _1[0] == :scroll }.sum { _1[1][1] } }
     (1...input.bytesize).each do |i|
       app = InputRecorder.new
       parser = main::InputParser.new
       assert main.handle_input(app, input.byteslice(0, i), parser), "quit when split at #{i}"
       assert main.handle_input(app, input.byteslice(i..), parser), "quit when split at #{i}"
       refute parser.pending?
-      assert_equal whole.calls, app.calls, "split at #{i}"
+      assert_equal whole.calls, without_scroll.(app.calls), "split at #{i}"
+      assert_in_delta 0, scrolled.(app.calls), 1e-9, "split at #{i}"
     end
     # Byte by byte, too.
     app = InputRecorder.new
     parser = main::InputParser.new
     input.each_char.flat_map(&:bytes).each { |b| assert main.handle_input(app, b.chr, parser) }
-    assert_equal whole.calls, app.calls
+    assert_equal whole.calls, without_scroll.(app.calls)
+    assert_in_delta 0, scrolled.(app.calls), 1e-9
+  end
+
+  def test_terminal_dot_continues_typeahead
+    main = FileBrowser::TerminalMain
+    frame
+    main.handle_input(@app, "notes.")
+    refute @app.browser.show_hidden?, "a dot inside a typed name is typeahead"
+    assert_equal "notes.txt", @app.selected_entry.name
+    @now += 2 # typeahead expired
+    main.handle_input(@app, ".")
+    assert @app.browser.show_hidden?
+    assert_equal "notes.txt", @app.selected_entry.name
+  end
+
+  def wheel_at(box, button, times = 1)
+    seq = "\e[<#{button};#{box[:x].to_i + 3};#{box[:y].to_i + 3}M" * times
+    FileBrowser::TerminalMain.handle_input(@app, seq)
+    frame
+  end
+
+  def test_terminal_wheel_scrolls_text_preview_and_list
+    File.write(File.join(@dir, "long.txt"), (1..200).map { |i| "line #{i}\n" }.join)
+    80.times { |i| File.write(File.join(@dir, format("f%03d", i)), "") }
+    @app.go(:reload)
+    @app.select_name("long.txt")
+    frame
+    frame
+    view = @ui.bounds(:text_view)
+    list_scroll = @app.browser.scroll_y
+    wheel_at(view, 65) # down
+    assert_in_delta(-3, @ui.scroll_position(:text_view)[:y], 0.01)
+    assert_in_delta list_scroll, @app.browser.scroll_y, 0.01, "the list stays put"
+    wheel_at(view, 65, 3) # one read with several notches: all count
+    assert_in_delta(-12, @ui.scroll_position(:text_view)[:y], 0.01)
+    wheel_at(view, 64)
+    assert_in_delta(-9, @ui.scroll_position(:text_view)[:y], 0.01)
+
+    list = @ui.bounds(:list_view)
+    before = @app.browser.scroll_y
+    wheel_at(list, 65)
+    assert_in_delta before + 3, @app.browser.scroll_y, 0.01
+    assert_in_delta(-9, @ui.scroll_position(:text_view)[:y], 0.01, "the preview stays put")
+  end
+
+  def test_terminal_eof_quits
+    r, w = IO.pipe
+    w.write("\e[B")
+    w.close
+    parser = FileBrowser::TerminalMain::InputParser.new
+    main = FileBrowser::TerminalMain
+    assert_equal [[:key, :down]], Timeout.timeout(2) { main.read_input(parser, r) }
+    events = Timeout.timeout(2) { main.read_input(parser, r) } # used to spin forever
+    assert_equal [[:quit]], events
+    refute main.apply(@app, events)
+  ensure
+    r&.close
+  end
+
+  def test_status_bar_and_info_follow_changes
+    @app.select_name("notes.txt")
+    out = screen
+    assert_includes out, "10 items (3 dirs, 7 files)"
+    rows = @app.info_rows
+    assert_same rows, @app.info_rows, "cached while the selection stays"
+    assert_equal "4", rows.to_h["Lines"]
+
+    @app.key(:toggle_hidden)
+    assert_includes screen, "12 items (4 dirs, 8 files)"
+    assert_equal "notes.txt", @app.info_rows.to_h["Name"]
+
+    Dir.mkdir(File.join(@dir, "gamma"))
+    File.write(File.join(@dir, "notes.txt"), "one\ntwo\n")
+    @app.go(:reload)
+    out = screen
+    assert_includes out, "13 items (5 dirs, 8 files)"
+    assert_equal "2", @app.info_rows.to_h["Lines"]
+    assert_match(/Lines +2/, out)
+
+    @app.select_name("pic.png")
+    assert_equal "640 x 480 px", @app.info_rows.to_h["Image"]
+    @app.go(File.join(@dir, "alpha"))
+    out = screen
+    assert_includes out, "1 items (0 dirs, 1 files)"
+    assert_equal "inner.rb", @app.info_rows.to_h["Name"]
+    assert_equal ["alpha", File.join(@dir, "alpha")], @app.browser.breadcrumbs.last
   end
 
   def test_terminal_quit_keys

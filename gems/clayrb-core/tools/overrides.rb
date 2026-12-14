@@ -65,12 +65,40 @@ module ClayrbGen
       Clay_GetScrollOffset
     ].freeze
 
+    # Functions only valid outside a layout (before begin_layout or after
+    # end_layout); each is unsafe or wrong mid-layout in clay:
+    # - SetPointerState uses layoutElementChildrenBuffer as its DFS stack,
+    #   clobbering the pending children of open elements (crashes end_layout),
+    #   and fires on_hover callbacks whose user_data indexes the previous
+    #   frame's frame_objects, which begin_layout cleared.
+    # - UpdateScrollContainers drops scroll entries not yet re-declared this
+    #   frame (losing their positions) and clamps against half-built elements.
+    # - ResetMeasureTextCache from inside the measure_text callback (which only
+    #   runs mid-layout) corrupts the cache entry being built.
+    # - SetLayoutDimensions: the root was already sized at begin_layout, but
+    #   culling and the debug view would use the new size (inconsistent frame).
+    # - GetScrollContainerData: scroll entries for containers not yet
+    #   re-declared this frame point at slots of the half-built layoutElements
+    #   array, so it can say found: false for an existing container or return
+    #   another element's clip config. (GetElementData and PointerOver only read
+    #   the persistent hash map / pointer state, so they stay usable mid-layout
+    #   and report the previous frame.)
+    OUTSIDE_LAYOUT = %w[
+      Clay_SetPointerState
+      Clay_UpdateScrollContainers
+      Clay_ResetMeasureTextCache
+      Clay_SetLayoutDimensions
+      Clay_GetScrollContainerData
+    ].freeze
+    # (set_scroll_position, hand-written, is restricted the same way.)
+    OUTSIDE_LAYOUT_NOTE = "Only valid outside a layout (before {begin_layout} or after {end_layout})."
+
     # C statements injected around the generated call.
     # BEFORE runs after argument conversion (which may raise) and right
     # before the clay call, so bookkeeping only happens for calls that run.
     BEFORE = {
       "Clay__OpenElement" => "clayrb_ensure_configured();",
-      "Clay__ConfigureOpenElement" => "clayrb_before_configure();",
+      "Clay__ConfigureOpenElement" => "clayrb_before_configure(&p0);",
       "Clay__CloseElement" => "clayrb_before_close_element();"
     }.freeze
     AFTER = {
@@ -196,7 +224,9 @@ module ClayrbGen
         returns: ["Boolean", "false if no scroll container with that id exists"],
         doc: "Sets a scroll container's scroll position, e.g. to keep a selection in view or reset scrolling. " \
              "Takes effect from the next layout (read it back with {get_scroll_offset} inside the element, " \
-             "or {get_scroll_container_data}). clay clamps it to the content on the next scroll update."
+             "or {get_scroll_container_data}). clay clamps it to the content on the next scroll update.",
+        raises: ["LayoutStateError if called between begin_layout and end_layout"],
+        state: OUTSIDE_LAYOUT_NOTE
       },
       "get_pointer_over_ids" => {
         c: "Clay_GetPointerOverIds", params: [],

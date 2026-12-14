@@ -55,7 +55,8 @@ module Clayrb
     end
 
     class LayoutError
-      # [Array<Hash>] every error clay reported this frame (Hashes with :type and :message)
+      # [Array<Hash>] every error clay reported this frame (Hashes with :type and :message;
+      # :floating_container_parent_not_found ones also carry the missing :parent_id)
       attr_reader :errors
       # [RenderCommands] the (possibly imperfect) frame that was still produced
       attr_reader :render_commands
