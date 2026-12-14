@@ -3,8 +3,8 @@
 module Clayrb
   # A reusable, pre-normalized bundle of element (or text) options.
   #
-  #   CARD = Clayrb::Style.new(padding: 2, bg: "#222", radius: 4, direction: :column)
-  #   c.box(:card, CARD, width: :grow) { ... }
+  #     CARD = Clayrb::Style.new(padding: 2, bg: "#222", radius: 4, direction: :column)
+  #     c.box(:card, CARD, width: :grow) { ... }
   #
   # The DSL keywords are translated to a core declaration once, at definition
   # time; per-frame use is a hash merge.

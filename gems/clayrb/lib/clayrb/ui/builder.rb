@@ -4,9 +4,11 @@ module Clayrb
   # The object you build layouts with. Obtained from UI#layout.
   #
   # The block given to UI#layout picks the style for the whole frame:
-  #   ui.layout { |c| c.box { ... } }  - yielded: `self` never changes
-  #   ui.layout { box { ... } }        - instance_exec'd on the builder: terser,
-  #                                      but your own methods/ivars aren't reachable
+  #
+  #     ui.layout { |c| c.box { ... } }  - yielded: `self` never changes
+  #     ui.layout { box { ... } }        - instance_exec'd on the builder: terser,
+  #                                        but your own methods/ivars aren't reachable
+  #
   # Nested blocks follow the frame's style, whatever their own arity.
   class Builder
     include Sizing
@@ -32,10 +34,10 @@ module Clayrb
 
     # Declares an element.
     #
-    #   box                                 # anonymous
-    #   box(:sidebar, width: 20)            # id from a Symbol/String
-    #   box([:row, i], ...)                 # indexed id (CLAY_IDI)
-    #   box(:card, CARD_STYLE, bg: :red)    # style + overrides
+    #     box                                 # anonymous
+    #     box(:sidebar, width: 20)            # id from a Symbol/String
+    #     box([:row, i], ...)                 # indexed id (CLAY_IDI)
+    #     box(:card, CARD_STYLE, bg: :red)    # style + overrides
     #
     # See Clayrb::Declaration::ELEMENT_KEYS for options. Pass `scroll: true`
     # (or :vertical/:horizontal) for a scroll container wired to clay's

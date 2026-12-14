@@ -33,8 +33,8 @@ module Clayrb
     # it first, then percent) so no stale max from a base survives.
     def percent(fraction) = { type: :percent, size: { min_max: UNBOUNDED, percent: fraction } }.freeze
 
-    # Coerces a DSL sizing value:
-    #   :grow / :fit, Numeric (fixed), "50%" (percent), or a helper result.
+    # Coerces a DSL sizing value: `:grow` / `:fit`, a Numeric (fixed),
+    # `"50%"` (percent), or a helper result.
     def coerce(value)
       case value
       when nil then nil

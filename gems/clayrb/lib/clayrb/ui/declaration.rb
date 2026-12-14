@@ -74,7 +74,8 @@ module Clayrb
     end
 
     # CSS-style shorthand -> Clay_Padding hash.
-    #   4, [v, h], [t, h, b], [t, r, b, l], { x:, y:, left:, right:, top:, bottom: }
+    #
+    #     4, [v, h], [t, h, b], [t, r, b, l], { x:, y:, left:, right:, top:, bottom: }
     def padding(value)
       case value
       when Integer then value
@@ -120,7 +121,7 @@ module Clayrb
       { x: x, y: y }.compact
     end
 
-    # border: { color:, width: 2 | {left:, ...}, between: 1 }
+    # `border: { color:, width: 2 | {left:, ...}, between: 1 }`
     # An Integer width means "outside edges only", like CLAY_BORDER_OUTSIDE.
     def border(value)
       check_keys!(value, BORDER_KEYS, "border")
