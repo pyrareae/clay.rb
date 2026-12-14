@@ -477,4 +477,21 @@ class BuilderTest < Minitest::Test
     assert_equal [[:rectangle, 0, 0, 40, 10]], rects(a)
     assert_equal [[:rectangle, 0, 0, 10, 2]], rects(b)
   end
+
+  def test_custom_builder_class
+    klass = Class.new(Clayrb::Builder) { def badge(label) = text("[#{label}]") }
+    ui = Clayrb::UI.new(width: 20, height: 5, measure_text: UITestHelpers::MONO, builder: klass)
+    assert_instance_of klass, ui.builder
+    assert_equal "[x]", ui.layout { |c| c.badge "x" }.first[:render_data][:text][:string_contents]
+  end
+
+  def test_pointer_over_ids_includes_anonymous_elements
+    @ui.layout { |c| c.box(:outer, width: 10, height: 4) { c.box(width: 5, height: 2) } }
+    @ui.pointer(8, 3) # outer only (plus clay's root)
+    outer_only = @ui.pointer_over_ids.map { _1[:id] }
+    @ui.pointer(1, 1) # outer and the anonymous inner box
+    ids = @ui.pointer_over_ids.map { _1[:id] }
+    assert_includes outer_only, @ui.element_id(:outer).to_h[:id]
+    assert_equal outer_only.size + 1, ids.size
+  end
 end

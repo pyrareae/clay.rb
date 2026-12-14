@@ -20,17 +20,20 @@ module Clayrb
   #
   # Anything responding to #measure_text(text, config) (e.g. a renderer) can be
   # passed as `measure_text:`, as can a lambda.
+  #
+  # `builder:` is the Builder subclass layouts are built with, for extensions
+  # that add DSL methods (e.g. clayrb-reactive).
   class UI
     Raw = Core::Raw
 
-    attr_reader :context, :width, :height
+    attr_reader :context, :width, :height, :builder
 
-    def initialize(width:, height:, measure_text:, **context_options)
+    def initialize(width:, height:, measure_text:, builder: Builder, **context_options)
       @width = width
       @height = height
       @context = Core::Context.new(width: width, height: height,
                                    measure_text: measurer(measure_text), **context_options)
-      @builder = Builder.new(self)
+      @builder = builder.new(self)
       @id_cache = {}
     end
 
@@ -71,6 +74,12 @@ module Clayrb
     end
 
     def pointer_over?(id) = with_context { Raw.pointer_over(element_id(id)) }
+
+    # Every element under the pointer (as fed by #pointer, against the last
+    # frame's layout), as element-id hashes, e.g. `[{id: 123, ...}, ...]`.
+    # Includes anonymous elements (clay gives them generated ids).
+    # @return [Array<Hash>]
+    def pointer_over_ids = with_context { Raw.get_pointer_over_ids }
 
     # Scroll position of a scroll container from the last frame, e.g.
     # `{x: 0.0, y: -40.0}` (content offsets are negative), or nil if there's no
