@@ -77,11 +77,18 @@ module ClayrbGen
     #   runs mid-layout) corrupts the cache entry being built.
     # - SetLayoutDimensions: the root was already sized at begin_layout, but
     #   culling and the debug view would use the new size (inconsistent frame).
+    # - GetScrollContainerData: scroll entries for containers not yet
+    #   re-declared this frame point at slots of the half-built layoutElements
+    #   array, so it can say found: false for an existing container or return
+    #   another element's clip config. (GetElementData and PointerOver only read
+    #   the persistent hash map / pointer state, so they stay usable mid-layout
+    #   and report the previous frame.)
     OUTSIDE_LAYOUT = %w[
       Clay_SetPointerState
       Clay_UpdateScrollContainers
       Clay_ResetMeasureTextCache
       Clay_SetLayoutDimensions
+      Clay_GetScrollContainerData
     ].freeze
     # (set_scroll_position, hand-written, is restricted the same way.)
     OUTSIDE_LAYOUT_NOTE = "Only valid outside a layout (before {begin_layout} or after {end_layout})."

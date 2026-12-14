@@ -1971,7 +1971,7 @@ static VALUE clayrb_fn_pointer_over(VALUE self, VALUE a0) {
 
 static VALUE clayrb_fn_get_scroll_container_data(VALUE self, VALUE a0) {
     (void)self;
-    clayrb_require_context();
+    clayrb_require_no_layout();
     Clay_ElementId p0;
     memset(&p0, 0, sizeof(p0));
     clayrb_from_ruby_Clay_ElementId(a0, &p0);

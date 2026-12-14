@@ -26,8 +26,9 @@ module Clayrb
     # to run between {begin_layout} and {end_layout}, while input and
     # frame-setup functions ({set_pointer_state}, {update_scroll_containers},
     # {set_layout_dimensions}, {reset_measure_text_cache},
-    # {set_scroll_position}) must run outside one. Calls in the wrong state
-    # raise {LayoutStateError} instead of crashing clay.
+    # {set_scroll_position}, {get_scroll_container_data}) must run outside
+    # one. Calls in the wrong state raise {LayoutStateError} instead of
+    # crashing clay or returning half-built data.
     #
     # @example One frame with the raw API
     #   ctx = Clayrb::Core::Context.new(width: 80, height: 24, measure_text: ->(t, _) { [t.size, 1] })
@@ -134,6 +135,8 @@ module Clayrb
       # The returned {Structs::ScrollContainerData} contains a `found` bool that will be true if a scroll element was found with the provided ID.
       # An imperative function that returns true if the pointer position provided by {Raw.set_pointer_state} is within the element with the provided ID's bounding box.
       # This ID can be calculated either with `CLAY_ID`() for string literal IDs, or {Raw.get_element_id} for dynamic strings.
+      #
+      # Only valid outside a layout (before {begin_layout} or after {end_layout}).
       # @param id [Hash, Structs::ElementId] see {Structs::ElementId}
       # @return [Hash] shaped like {Structs::ScrollContainerData}
       # @note C: `Clay_ScrollContainerData Clay_GetScrollContainerData(Clay_ElementId id)`

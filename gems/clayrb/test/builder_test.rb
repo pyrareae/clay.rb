@@ -287,6 +287,29 @@ class BuilderTest < Minitest::Test
     refute @ui.scroll_to(:missing, y: 0)
   end
 
+  # Issue: mid-layout, clay's scroll container lookup reads the half-built
+  # frame (spurious nil, or another element's data), so it raises there;
+  # bounds and pointer_over? keep reporting the previous frame.
+  def test_scroll_position_is_outside_layout_but_bounds_work_inside
+    content = proc do |c|
+      c.box(:list, width: 10, height: 3, direction: :column, scroll: :vertical) do
+        10.times { |i| c.text "row #{i}" }
+      end
+    end
+    @ui.layout(&content)
+    @ui.pointer(1, 1)
+    seen = nil
+    assert_raises(Clayrb::Core::LayoutStateError) { @ui.layout { |_c| @ui.scroll_position(:list) } }
+    assert_raises(Clayrb::Core::LayoutStateError) { @ui.layout { |_c| @ui.scroll_to(:list, y: 0) } }
+    @ui.layout(&content)
+    @ui.layout do |c|
+      seen = [@ui.bounds(:list), @ui.pointer_over?(:list)]
+      content.call(c)
+    end
+    assert_equal [{ x: 0.0, y: 0.0, width: 10.0, height: 3.0 }, true], seen
+    assert_equal({ x: 0.0, y: 0.0 }, @ui.scroll_position(:list))
+  end
+
   # Issue (file browser): hovered? runs inside the block, after the element
   # is configured, so it couldn't change the element's own style.
   def test_hover_option_styles_the_element_itself

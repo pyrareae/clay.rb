@@ -63,6 +63,8 @@ module Clayrb
     end
 
     # Layout results from the last frame, e.g. ui.bounds(:sidebar) => {x:, y:, width:, height:}
+    # Also usable inside #layout, where it still reports the previous frame
+    # (an element first declared this frame reads as zero-sized until then).
     def bounds(id)
       data = with_context { Raw.get_element_data(element_id(id)) }
       data[:found] ? data[:bounding_box] : nil
@@ -72,7 +74,8 @@ module Clayrb
 
     # Scroll position of a scroll container from the last frame, e.g.
     # `{x: 0.0, y: -40.0}` (content offsets are negative), or nil if there's no
-    # scroll container with that id.
+    # scroll container with that id. Call it outside #layout (raises
+    # Core::LayoutStateError inside one, where clay's lookup is unreliable).
     # @param id [Symbol, String, Array] element id, as given to `box`
     # @return [Hash, nil]
     def scroll_position(id)
