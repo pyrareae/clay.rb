@@ -344,7 +344,7 @@ class EventTest < ReactiveTest
     @app.wheel(0, -2)
     assert @app.dirty?
     @app.frame
-    assert_operator @app.ui.scroll_position(:list)[:y], :<, 0
+    assert_equal(-2, @app.ui.scroll_position(:list)[:y], "wheel amounts are layout units")
     assert_equal [-2, -2], amounts
   end
 

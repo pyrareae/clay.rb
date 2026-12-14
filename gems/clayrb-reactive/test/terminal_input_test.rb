@@ -48,3 +48,16 @@ class TerminalInputTest < Minitest::Test
     assert_equal [[:text, "a"]], parse("\e[?25ha")
   end
 end
+
+class TerminalHostTest < ReactiveTest
+  def test_frames_end_rows_with_crlf
+    require "clayrb/reactive/terminal"
+    renderer = Clayrb::Terminal::Renderer.new(width: 10, height: 3)
+    @app = R::App.new(width: 10, height: 3, measure_text: renderer) { |c| c.text "hi" }
+    out = StringIO.new
+    host = Clayrb::Reactive::Terminal::Host.new(@app, renderer, output: out)
+    host.send(:draw)
+    assert_equal 2, out.string.scan("\r\n").size
+    refute_match(/[^\r]\n/, out.string, "raw mode: a bare LF doesn't return to column 0")
+  end
+end

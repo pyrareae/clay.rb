@@ -101,9 +101,12 @@ module Clayrb
           end
         end
 
+        # The tty is in raw mode, which turns off output processing: a bare
+        # "\n" moves down without returning to column 0, so rows end with
+        # "\r\n".
         def draw
           commands = @app.frame
-          @output.write("\e[H", @renderer.to_ansi(commands))
+          @output.write("\e[H", @renderer.to_ansi(commands).gsub("\n", "\r\n"))
           @output.flush
         end
 

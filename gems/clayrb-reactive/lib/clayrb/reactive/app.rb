@@ -26,6 +26,9 @@ module Clayrb
     #
     # Single-threaded, like Clayrb::Signals: from other threads use #post.
     class App
+      # Clay_UpdateScrollContainers moves content 10 units per unit of delta.
+      CLAY_SCROLL_SCALE = 10.0
+
       attr_reader :ui, :events, :components, :root_scope, :provides
 
       # Called (from any thread) when the app needs a frame or has posted
@@ -94,7 +97,8 @@ module Clayrb
         t = now
         dt = @last_frame_at ? (t - @last_frame_at).clamp(0.0, 0.25) : 0.0
         @last_frame_at = t
-        @ui.scroll(@scroll[0], @scroll[1], dt: dt)
+        # clay multiplies scroll deltas by 10; ours are in layout units.
+        @ui.scroll(@scroll[0] / CLAY_SCROLL_SCALE, @scroll[1] / CLAY_SCROLL_SCALE, dt: dt)
         @scroll = [0, 0]
 
         @dirty = false # a write the frame reads after reading it sets this again
@@ -161,8 +165,8 @@ module Clayrb
         self
       end
 
-      # Feeds mouse wheel movement (positive dy: content moves down, i.e. the
-      # wheel turned up). Fires on_wheel, then scrolls clay scroll containers
+      # Feeds mouse wheel movement in layout units (positive dy: content
+      # moves down, i.e. the wheel turned up). Fires on_wheel, then scrolls clay scroll containers
       # unless a handler stopped the event.
       def wheel(dx, dy)
         return self if dx.zero? && dy.zero?
