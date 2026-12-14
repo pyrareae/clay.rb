@@ -51,7 +51,7 @@ module Clayrb
         0x1FA70..0x1FAFF, 0x20000..0x3FFFD
       ].freeze
       ZERO_RANGES = [0x0300..0x036F, 0x200B..0x200F, 0xFE00..0xFE0F].freeze
-      VS16 = "️"
+      VS16 = "\uFE0F"
 
       module_function
 

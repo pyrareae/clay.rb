@@ -17,9 +17,11 @@
 #   --bench                print per-frame timings on exit
 #
 # Keys: arrows / PgUp / PgDn / Home / End move, Enter or Right opens,
-# Backspace / Left / Alt+Up goes to the parent, Ctrl+H toggles hidden files,
-# F5 reloads, typing jumps to matching names. Click to select, double-click to
-# open, click breadcrumbs / column headers, drag the scrollbar.
+# Backspace / Left / Alt+Up goes to the parent, Ctrl+H (raylib) or "." (TUI,
+# where Ctrl+H is Backspace) toggles hidden files, F5 reloads, typing jumps to
+# matching names ("." in the TUI only when continuing a typed name). Click to
+# select, double-click to open, click breadcrumbs / column headers, drag the
+# scrollbar, wheel scrolls the list or the text preview.
 
 require "optparse"
 

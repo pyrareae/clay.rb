@@ -2,6 +2,7 @@
 
 require "clayrb"
 require "clayrb/raylib"
+require "open3"
 require_relative "app"
 
 module FileBrowser
@@ -81,7 +82,8 @@ module FileBrowser
     module_function
 
     def find_font(pattern)
-      path = `fc-match -f '%{file}' '#{pattern}' 2>/dev/null`.strip
+      out, _status = Open3.capture2("fc-match", "-f", "%{file}", pattern, err: File::NULL)
+      path = out.strip
       path.empty? || !File.exist?(path) ? nil : path
     rescue Errno::ENOENT
       nil
