@@ -86,6 +86,9 @@ class FileBrowserFormatTest < Minitest::Test
     assert_equal "bell?", F.printable("bell\a")
     assert_equal "caf?", F.printable("caf\xE9".b)
     assert_equal "üñí", F.printable("üñí")
+    assert_equal "c1??", F.printable("c1\u0085\u009b")
+    assert_equal "a?b?c?d?", F.printable("a\u202eb\u202ac\u2066d\u2069")
+    assert_equal "\u2029\u00a0", F.printable("\u2029\u00a0")
   end
 
   def test_error_drops_unbreakable_path

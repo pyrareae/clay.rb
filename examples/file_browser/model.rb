@@ -61,12 +61,16 @@ module FileBrowser
       s.valid_encoding? ? s : s.scrub(replacement)
     end
 
+    # C0, DEL, C1, and bidi embedding/override/isolate controls (which can
+    # make a name display reversed, e.g. "exe.txt" shown as "txt.exe").
+    UNPRINTABLE = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/
+
     # Makes arbitrary file names / contents safe to draw: valid UTF-8, no
     # control characters, tabs expanded.
     def printable(str, tab: 4)
       s = scrub(str)
       s = s.gsub("\t", " " * tab) if s.include?("\t")
-      s.gsub(/[\u0000-\u001f\u007f]/, "?")
+      s.gsub(UNPRINTABLE, "?")
     end
   end
 
