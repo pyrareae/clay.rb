@@ -5,11 +5,11 @@ module Clayrb
     # A Hash-like object with one signal per key (Vue's reactive(), Solid's
     # createStore), so readers only depend on the keys they read.
     #
-    #   state = Clayrb::Signals.reactive(count: 0, user: { name: "Ada" })
-    #   state.count += 1
-    #   state.user.name          # nested hashes become stores too
-    #   state[:count]            # same as state.count
-    #   state.mutate(:items) { _1 << "x" }   # in-place change of a value
+    #     state = Clayrb::Signals.reactive(count: 0, user: { name: "Ada" })
+    #     state.count += 1
+    #     state.user.name          # nested hashes become stores too
+    #     state[:count]            # same as state.count
+    #     state.mutate(:items) { _1 << "x" }   # in-place change of a value
     #
     # Arrays and other objects are stored as they are: replace them, or use
     # #mutate, so readers are notified.

@@ -15,20 +15,20 @@ module Clayrb
   # components with state that survives frames, signals (Clayrb::Signals),
   # event handlers on elements, and frames drawn only when something changed.
   #
-  #   require "clayrb/reactive"
-  #   require "clayrb/reactive/terminal"
+  #     require "clayrb/reactive"
+  #     require "clayrb/reactive/terminal"
   #
-  #   class Counter < Clayrb::Reactive::Component
-  #     def setup = @count = signal(0)
+  #     class Counter < Clayrb::Reactive::Component
+  #       def setup = @count = signal(0)
   #
-  #     def render(c)
-  #       c.box(id(:button), padding: [0, 1], bg: :blue, on_click: -> { @count.value += 1 }) do
-  #         c.text "Clicked #{@count.value} times"
+  #       def render(c)
+  #         c.box(id(:button), padding: [0, 1], bg: :blue, on_click: -> { @count.value += 1 }) do
+  #           c.text "Clicked #{@count.value} times"
+  #         end
   #       end
   #     end
-  #   end
   #
-  #   Clayrb::Reactive::Terminal.run(root: Counter)
+  #     Clayrb::Reactive::Terminal.run(root: Counter)
   #
   # See App for driving it yourself, Component and Builder#box for the API.
   module Reactive

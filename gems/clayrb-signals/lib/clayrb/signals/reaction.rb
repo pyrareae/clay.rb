@@ -90,8 +90,8 @@ module Clayrb
     # createMemo). Lazy: computed on first read, recomputed on the next read
     # after a source changed. Readers are only notified if the result changed.
     #
-    #   full = Clayrb::Signals::Computed.new { "#{first.value} #{last.value}" }
-    #   full.value
+    #     full = Clayrb::Signals::Computed.new { "#{first.value} #{last.value}" }
+    #     full.value
     #
     # The block receives the previous value (nil the first time). Errors are
     # cached and re-raised on every read until a source changes.
@@ -173,8 +173,8 @@ module Clayrb
     # settles: at the end of the outermost batch, or right after a write
     # outside any batch.
     #
-    #   e = Clayrb::Signals::Effect.new { puts count.value }
-    #   e.dispose   # stop
+    #     e = Clayrb::Signals::Effect.new { puts count.value }
+    #     e.dispose   # stop
     #
     # The block receives what it returned last time (nil the first time).
     # With `scheduler:`, a change calls `scheduler.call(effect)` instead of

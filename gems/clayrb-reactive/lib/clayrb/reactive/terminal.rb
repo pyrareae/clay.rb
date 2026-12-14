@@ -11,8 +11,8 @@ module Clayrb
     # hover, wheel) and resize, drawing only when the app is dirty and
     # otherwise sleeping until input, a timer, or App#post.
     #
-    #   Clayrb::Reactive::Terminal.run(root: MyApp)
-    #   Clayrb::Reactive::Terminal.run { |c| c.text "hello" }
+    #     Clayrb::Reactive::Terminal.run(root: MyApp)
+    #     Clayrb::Reactive::Terminal.run { |c| c.text "hello" }
     #
     # Ctrl+C quits, as does App#quit!. Layout units are character cells.
     module Terminal

@@ -5,15 +5,15 @@ module Clayrb
     # Reactive attributes for plain classes: a model's fields become signals
     # and its derived values computeds, with ordinary reader/writer methods.
     #
-    #   class Todo
-    #     extend Clayrb::Signals::Attrs
-    #     signal_attr :title, default: ""
-    #     signal_attr(:tags) { [] }          # block: a fresh default per object
-    #     computed_attr(:label) { "#{title} (#{tags.size})" }
-    #   end
+    #     class Todo
+    #       extend Clayrb::Signals::Attrs
+    #       signal_attr :title, default: ""
+    #       signal_attr(:tags) { [] }          # block: a fresh default per object
+    #       computed_attr(:label) { "#{title} (#{tags.size})" }
+    #     end
     #
-    #   todo.title = "x"    # notifies readers of title and label
-    #   todo.title_signal   # the Signal itself, e.g. for watch
+    #     todo.title = "x"    # notifies readers of title and label
+    #     todo.title_signal   # the Signal itself, e.g. for watch
     module Attrs
       def signal_attr(*names, default: nil, equals: nil, &default_block)
         names.each do |name|

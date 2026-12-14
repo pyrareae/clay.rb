@@ -11,11 +11,11 @@ require_relative "signals/attrs"
 module Clayrb
   # Fine-grained reactivity in the style of Vue and Solid. No clay dependency.
   #
-  #   S = Clayrb::Signals
-  #   count  = S.signal(0)
-  #   double = S.computed { count.value * 2 }
-  #   S.effect { puts "double is #{double.value}" }   # prints 0
-  #   count.value = 2                                   # prints 4
+  #     S = Clayrb::Signals
+  #     count  = S.signal(0)
+  #     double = S.computed { count.value * 2 }
+  #     S.effect { puts "double is #{double.value}" }   # prints 0
+  #     count.value = 2                                   # prints 4
   #
   # Or `include Clayrb::Signals::Methods` to call `signal`, `computed`, ...
   # without the prefix.
@@ -38,8 +38,8 @@ module Clayrb
       # getter (a Proc). Only the source is tracked, not the callback.
       # Cleanups registered in the callback run before the next call.
       #
-      #   watch(path) { |new_path, old_path| load(new_path) }
-      #   watch(-> { [a.value, b.value] }, immediate: true) { |(a, b)| ... }
+      #     watch(path) { |new_path, old_path| load(new_path) }
+      #     watch(-> { [a.value, b.value] }, immediate: true) { |(a, b)| ... }
       #
       # Returns a Scope; #dispose stops watching.
       def watch(source, immediate: false, equals: nil, &callback)
@@ -86,8 +86,8 @@ module Clayrb
       # A Scope owned by the current owner (or by nobody, with detached: true).
       # With a block, runs it in the scope. Returns the scope.
       #
-      #   s = scope { effect { ... }; effect { ... } }
-      #   s.dispose
+      #     s = scope { effect { ... }; effect { ... } }
+      #     s.dispose
       def scope(detached: false, &block)
         s = Scope.new(parent: detached ? nil : Runtime.owner)
         s.run(&block) if block

@@ -12,9 +12,10 @@ module Clayrb
     DEFAULT_EQUALS = ->(a, b) { a.equal?(b) || a == b }
 
     # Equality option shared by Signal and Computed:
-    #   nil   - DEFAULT_EQUALS
-    #   false - every write is a change
-    #   proc  - ->(old, new) { same? }
+    #
+    #     nil   - DEFAULT_EQUALS
+    #     false - every write is a change
+    #     proc  - ->(old, new) { same? }
     def self.equality(option)
       case option
       when nil, true then DEFAULT_EQUALS
@@ -25,13 +26,13 @@ module Clayrb
 
     # A value that tracks its readers (Vue's ref, Solid's createSignal).
     #
-    #   count = Clayrb::Signals::Signal.new(0)
-    #   count.value        # read, tracked
-    #   count.value = 1    # write, notifies readers if it changed
-    #   count.()           # read; signals are callable, like Solid's getters
-    #   count.peek         # read without tracking
-    #   count.update { _1 + 1 }
-    #   list.mutate { _1 << item }   # in-place change: always notifies
+    #     count = Clayrb::Signals::Signal.new(0)
+    #     count.value        # read, tracked
+    #     count.value = 1    # write, notifies readers if it changed
+    #     count.()           # read; signals are callable, like Solid's getters
+    #     count.peek         # read without tracking
+    #     count.update { _1 + 1 }
+    #     list.mutate { _1 << item }   # in-place change: always notifies
     class Signal
       # @param equals [nil, false, #call] see Signals.equality
       def initialize(value = nil, equals: nil)

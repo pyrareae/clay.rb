@@ -5,29 +5,29 @@ module Clayrb
     # Clayrb::Builder plus event handlers on elements and stateful components.
     # Used by App; you get it as the `c` in layouts.
     #
-    #   c.box(:save, BUTTON, on_click: -> { save }) { c.text "Save" }
-    #   c.box(:field, focusable: true, focus: { border: { color: :blue } },
-    #                 on_key: ->(e) { input(e) })
-    #   c.render Counter, key: item.id, label: item.name
+    #     c.box(:save, BUTTON, on_click: -> { save }) { c.text "Save" }
+    #     c.box(:field, focusable: true, focus: { border: { color: :blue } },
+    #                   on_key: ->(e) { input(e) })
+    #     c.render Counter, key: item.id, label: item.name
     class Builder < Clayrb::Builder
       attr_accessor :app
 
       # Like Clayrb::Builder#box, plus:
       #
-      #   on_click:   pressed and released over this element (Event#clicks
-      #               counts double clicks)
-      #   on_press:, on_release:   pointer button down / up over it
-      #   on_enter:, on_leave:     pointer moved onto / off it (no bubbling)
-      #   on_drag:    pressed here, then moved: phase :start, :move, :end,
-      #               dx/dy from the start; keeps coming while the button is
-      #               down, wherever the pointer goes
-      #   on_wheel:   mouse wheel over it; Event#stop! keeps the wheel from
-      #               scrolling clay scroll containers
-      #   on_key:     key or text input while it (or a focusable element
-      #               inside it) has focus
-      #   focusable:  a press focuses it, Tab cycles through focusables
-      #   focus:      options Hash applied on top while it has focus (like
-      #               hover:)
+      #     on_click:   pressed and released over this element (Event#clicks
+      #                 counts double clicks)
+      #     on_press:, on_release:   pointer button down / up over it
+      #     on_enter:, on_leave:     pointer moved onto / off it (no bubbling)
+      #     on_drag:    pressed here, then moved: phase :start, :move, :end,
+      #                 dx/dy from the start; keeps coming while the button is
+      #                 down, wherever the pointer goes
+      #     on_wheel:   mouse wheel over it; Event#stop! keeps the wheel from
+      #                 scrolling clay scroll containers
+      #     on_key:     key or text input while it (or a focusable element
+      #                 inside it) has focus
+      #     focusable:  a press focuses it, Tab cycles through focusables
+      #     focus:      options Hash applied on top while it has focus (like
+      #                 hover:)
       #
       # Handlers take an Event or no arguments. Pointer events bubble from
       # the innermost element to its ancestors until one calls Event#stop!.

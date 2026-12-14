@@ -9,7 +9,7 @@ module Clayrb
     # when the app is dirty; in between the loop just polls input (at the
     # window's FPS) and runs timers.
     #
-    #   Clayrb::Reactive::Raylib.run(root: MyApp, title: "demo", fonts: [...])
+    #     Clayrb::Reactive::Raylib.run(root: MyApp, title: "demo", fonts: [...])
     #
     # Window options are Clayrb::Raylib.run's. Escape is delivered to the app
     # as a key (raylib's exit-on-Escape is turned off); closing the window or

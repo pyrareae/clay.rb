@@ -6,24 +6,24 @@ module Clayrb
     # it first renders (Vue's setup, a Solid component body); `render` runs
     # every frame the app draws.
     #
-    #   class Counter < Clayrb::Reactive::Component
-    #     prop :label, default: "Count"
+    #     class Counter < Clayrb::Reactive::Component
+    #       prop :label, default: "Count"
     #
-    #     def setup
-    #       @count = signal(0)
-    #       @double = computed { @count.value * 2 }
-    #       on_mount { puts "first frame laid out" }
-    #     end
+    #       def setup
+    #         @count = signal(0)
+    #         @double = computed { @count.value * 2 }
+    #         on_mount { puts "first frame laid out" }
+    #       end
     #
-    #     def render(c)
-    #       c.box(id(:button), padding: 1, on_click: -> { @count.value += 1 }) do
-    #         c.text "#{label}: #{@count.value} (x2 = #{@double.value})"
+    #       def render(c)
+    #         c.box(id(:button), padding: 1, on_click: -> { @count.value += 1 }) do
+    #           c.text "#{label}: #{@count.value} (x2 = #{@double.value})"
+    #         end
     #       end
     #     end
-    #   end
     #
-    #   c.render Counter, label: "Clicks"
-    #   c.render Counter, key: item.id   # key: identity among siblings
+    #     c.render Counter, label: "Clicks"
+    #     c.render Counter, key: item.id   # key: identity among siblings
     #
     # Identity: an instance is kept for as long as each frame renders a
     # component of the same class at the same place, i.e. under the same

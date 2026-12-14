@@ -5,17 +5,17 @@ module Clayrb
     # A reactive clayrb application: a UI, a root layout, and everything that
     # decides when to draw.
     #
-    #   app = Clayrb::Reactive::App.new(width: 80, height: 24, measure_text: renderer) do |c|
-    #     c.render Counter
-    #   end
-    #   # or: App.new(..., root: Counter, props: { label: "x" })
+    #     app = Clayrb::Reactive::App.new(width: 80, height: 24, measure_text: renderer) do |c|
+    #       c.render Counter
+    #     end
+    #     # or: App.new(..., root: Counter, props: { label: "x" })
     #
-    #   loop do
-    #     feed input: app.pointer(x, y, down:), app.wheel(dx, dy), app.key(:enter), app.text("a")
-    #     app.tick                                    # timers, posted blocks
-    #     draw(app.frame) if app.dirty?
-    #     wait for input, at most app.next_timeout seconds
-    #   end
+    #     loop do
+    #       feed input: app.pointer(x, y, down:), app.wheel(dx, dy), app.key(:enter), app.text("a")
+    #       app.tick                                    # timers, posted blocks
+    #       draw(app.frame) if app.dirty?
+    #       wait for input, at most app.next_timeout seconds
+    #     end
     #
     # The hosts (Clayrb::Reactive::Terminal, Clayrb::Reactive::Raylib) run
     # this loop for you.

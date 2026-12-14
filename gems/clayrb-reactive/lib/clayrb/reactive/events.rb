@@ -4,16 +4,16 @@ module Clayrb
   module Reactive
     # What event handlers receive. Handlers may also take no arguments.
     #
-    #   type     :click :press :release :enter :leave :drag :wheel :key
-    #   x, y     pointer position (pointer events)
-    #   dx, dy   drag: distance from where it started; wheel: scroll amount
-    #   phase    drag: :start, :move or :end
-    #   clicks   click: 1, 2 for a double click, ...
-    #   key      key: a Symbol (:enter, :up, :tab, :a with ctrl, ...) or nil
-    #   char     key: typed text (a String) or nil
-    #   mods     key: Array of :shift, :ctrl, :alt
-    #   target   id of the element the event started at (as given to `box`)
-    #   current  id of the element whose handler is running
+    #     type     :click :press :release :enter :leave :drag :wheel :key
+    #     x, y     pointer position (pointer events)
+    #     dx, dy   drag: distance from where it started; wheel: scroll amount
+    #     phase    drag: :start, :move or :end
+    #     clicks   click: 1, 2 for a double click, ...
+    #     key      key: a Symbol (:enter, :up, :tab, :a with ctrl, ...) or nil
+    #     char     key: typed text (a String) or nil
+    #     mods     key: Array of :shift, :ctrl, :alt
+    #     target   id of the element the event started at (as given to `box`)
+    #     current  id of the element whose handler is running
     class Event
       attr_reader :type, :x, :y, :dx, :dy, :phase, :clicks, :key, :char, :mods, :target
       attr_accessor :current

@@ -80,9 +80,9 @@ module Clayrb
     # A plain owner you run code in and dispose later (Vue's effectScope,
     # Solid's createRoot).
     #
-    #   scope = Clayrb::Signals::Scope.new
-    #   scope.run { effect { puts count.value } }
-    #   scope.dispose   # stops the effect
+    #     scope = Clayrb::Signals::Scope.new
+    #     scope.run { effect { puts count.value } }
+    #     scope.dispose   # stops the effect
     class Scope < Owner
       # Runs the block with this scope as owner, untracked. Returns its value.
       def run(&block)

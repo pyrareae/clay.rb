@@ -8,12 +8,13 @@ module Clayrb
       # held back until the next #feed, or until #flush when input went quiet.
       #
       # Events:
-      #   [:key, Symbol, mods]                 e.g. [:key, :up, []], [:key, :c, [:ctrl]]
-      #   [:text, String]                      printable text
-      #   [:mouse, button, x, y, press, motion, mods]
-      #                                        button: 0 left 1 middle 2 right 3 none,
-      #                                        64/65 wheel up/down, 66/67 left/right;
-      #                                        x/y: 1-based cells (SGR)
+      #
+      #     [:key, Symbol, mods]                 e.g. [:key, :up, []], [:key, :c, [:ctrl]]
+      #     [:text, String]                      printable text
+      #     [:mouse, button, x, y, press, motion, mods]
+      #                                          button: 0 left 1 middle 2 right 3 none,
+      #                                          64/65 wheel up/down, 66/67 left/right;
+      #                                          x/y: 1-based cells (SGR)
       class Input
         KEYS = {
           "A" => :up, "B" => :down, "C" => :right, "D" => :left, "H" => :home, "F" => :end,
