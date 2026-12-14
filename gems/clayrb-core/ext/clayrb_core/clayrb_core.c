@@ -23,7 +23,7 @@ static VALUE mClayrb, mCore, mRaw;
 static VALUE cContext, cRenderCommands;
 static VALUE eError, eNoContextError, eLayoutStateError, eLayoutError, eStaleRenderCommands;
 static ID id_call, id_errors_ivar, id_render_commands_ivar;
-static VALUE sym_type, sym_message;
+static VALUE sym_type, sym_message, sym_parent_id;
 
 /* ------------------------------------------------------------------------ */
 /* Scratch arena: chunked so earlier allocations never move.                */
@@ -99,8 +99,9 @@ typedef struct {
     VALUE self;
     VALUE measure_text;      /* callable(text, config_hash) -> [w, h] */
     VALUE frame_objects;     /* Array: Ruby objects referenced through void* */
-    VALUE errors;            /* Array of Hashes (:type, :message) since begin_layout */
+    VALUE errors;            /* Array of Hashes (:type, :message[, :parent_id]) since begin_layout */
     VALUE pending_exception; /* raised by a callback, re-raised later */
+    VALUE floating_parent_ids; /* parentIds of attach_to: :element_with_id elements this frame */
     /* Two string arenas, alternating per frame. clay keeps pointers to the
      * previous frame's strings (pointer-over ids, hash map entries), so the
      * arena from frame N is only reset at the start of frame N+2. */
@@ -112,6 +113,11 @@ typedef struct {
     int depth;               /* user elements currently open */
     int needs_configure;     /* innermost open element not configured yet */
     int raise_errors;
+    /* Set while clay runs a configure of an element attached to an element
+     * id, or while it runs Clay_EndLayout; read by the error handler. */
+    int configuring_floating_parent;
+    uint32_t floating_parent_id;
+    int in_end_layout;
 } clayrb_context;
 
 /* The context clay's global state currently points at. Kept alive via
@@ -128,6 +134,7 @@ static void context_mark(void *p) {
     rb_gc_mark(ctx->frame_objects);
     rb_gc_mark(ctx->errors);
     rb_gc_mark(ctx->pending_exception);
+    rb_gc_mark(ctx->floating_parent_ids);
 }
 
 static void context_free(void *p) {
@@ -165,6 +172,7 @@ static VALUE context_alloc(VALUE klass) {
     ctx->frame_objects = rb_ary_new();
     ctx->errors = rb_ary_new();
     ctx->pending_exception = Qnil;
+    ctx->floating_parent_ids = rb_ary_new();
     ctx->raise_errors = 1;
     return obj;
 }
@@ -184,13 +192,30 @@ static void make_current(clayrb_context *ctx) {
 
 /* --- callbacks from clay ------------------------------------------------- */
 
+static void push_error(clayrb_context *ctx, Clay_ErrorType type, VALUE message, int with_parent, uint32_t parent_id) {
+    VALUE h = rb_hash_new_capa(3);
+    rb_hash_aset(h, sym_type, clayrb_enum_to_ruby_Clay_ErrorType(type));
+    rb_hash_aset(h, sym_message, message);
+    if (with_parent) rb_hash_aset(h, sym_parent_id, UINT2NUM(parent_id));
+    rb_ary_push(ctx->errors, h);
+}
+
 static void clayrb_error_handler(Clay_ErrorData err) {
     clayrb_context *ctx = err.userData;
     if (!ctx) return;
-    VALUE h = rb_hash_new_capa(2);
-    rb_hash_aset(h, sym_type, clayrb_enum_to_ruby_Clay_ErrorType(err.errorType));
-    rb_hash_aset(h, sym_message, rb_utf8_str_new(err.errorText.chars, err.errorText.length));
-    rb_ary_push(ctx->errors, h);
+    if (err.errorType == CLAY_ERROR_TYPE_FLOATING_CONTAINER_PARENT_NOT_FOUND) {
+        /* end_layout already reported each of these, with the parent id */
+        if (ctx->in_end_layout) return;
+        if (ctx->configuring_floating_parent) {
+            push_error(ctx, err.errorType,
+                       rb_sprintf("floating element (clip: attached_parent) attaches to element id %u, which "
+                                  "hasn't been declared yet this frame; declare the parent before it so its "
+                                  "clip is known", ctx->floating_parent_id),
+                       1, ctx->floating_parent_id);
+            return;
+        }
+    }
+    push_error(ctx, err.errorType, rb_utf8_str_new(err.errorText.chars, err.errorText.length), 0, 0);
 }
 
 typedef struct {
@@ -419,12 +444,25 @@ void clayrb_after_open_element(void) {
     clayrb_current->needs_configure = 1;
 }
 
-void clayrb_before_configure(void) {
-    if (!clayrb_current->needs_configure)
+void clayrb_before_configure(const Clay_ElementDeclaration *declaration) {
+    clayrb_context *ctx = clayrb_current;
+    if (!ctx->needs_configure)
         rb_raise(eLayoutStateError, "configure_open_element must be called exactly once, right after open_element");
+    /* The parent of a floating element attached by id may be declared later
+     * in the frame (clay positions it at end of layout); end_layout checks
+     * that it was declared at all. */
+    if (declaration->floating.attachTo == CLAY_ATTACH_TO_ELEMENT_WITH_ID) {
+        uint32_t id = declaration->floating.parentId;
+        rb_ary_push(ctx->floating_parent_ids, UINT2NUM(id));
+        ctx->configuring_floating_parent = 1;
+        ctx->floating_parent_id = id;
+    }
 }
 
-void clayrb_after_configure(void) { clayrb_current->needs_configure = 0; }
+void clayrb_after_configure(void) {
+    clayrb_current->needs_configure = 0;
+    clayrb_current->configuring_floating_parent = 0;
+}
 
 void clayrb_before_close_element(void) {
     if (clayrb_current->depth <= 0)
@@ -813,6 +851,9 @@ static VALUE raw_begin_layout(VALUE self) {
     scratch_reset(&ctx->scratch[ctx->scratch_index]);
     rb_ary_clear(ctx->frame_objects);
     rb_ary_clear(ctx->errors);
+    rb_ary_clear(ctx->floating_parent_ids);
+    ctx->configuring_floating_parent = 0;
+    ctx->in_end_layout = 0;
     ctx->pending_exception = Qnil;
     ctx->depth = 0;
     ctx->needs_configure = 0;
@@ -831,7 +872,20 @@ static VALUE raw_end_layout(VALUE self) {
         Clay__CloseElement();
         ctx->depth--;
     }
+    /* Every element of the frame is declared now: report floating elements
+     * whose parent never was, in declaration order and with the id (clay's
+     * own report of these, from Clay_EndLayout, is dropped). */
+    long nfloat = RARRAY_LEN(ctx->floating_parent_ids);
+    for (long i = 0; i < nfloat; i++) {
+        uint32_t id = NUM2UINT(rb_ary_entry(ctx->floating_parent_ids, i));
+        if (!clayrb_element_declared_this_frame(id))
+            push_error(ctx, CLAY_ERROR_TYPE_FLOATING_CONTAINER_PARENT_NOT_FOUND,
+                       rb_sprintf("floating element attaches to element id %u, which wasn't declared this frame", id),
+                       1, id);
+    }
+    ctx->in_end_layout = 1;
     Clay_RenderCommandArray array = Clay_EndLayout();
+    ctx->in_end_layout = 0;
     ctx->in_layout = 0;
 
     clayrb_render_commands *rc;
@@ -864,7 +918,7 @@ static VALUE raw_configure_open_element_with(VALUE self, VALUE base, VALUE overr
     memset(&d, 0, sizeof(d));
     if (!NIL_P(base)) clayrb_from_ruby_Clay_ElementDeclaration(base, &d);
     if (!NIL_P(overrides)) clayrb_from_ruby_Clay_ElementDeclaration(overrides, &d);
-    clayrb_before_configure();
+    clayrb_before_configure(&d);
     Clay__ConfigureOpenElement(d);
     clayrb_after_configure();
     clayrb_after_call();
@@ -937,6 +991,7 @@ RUBY_FUNC_EXPORTED void Init_clayrb_core(void) {
     id_render_commands_ivar = rb_intern("@render_commands");
     sym_type = ID2SYM(rb_intern("type"));
     sym_message = ID2SYM(rb_intern("message"));
+    sym_parent_id = ID2SYM(rb_intern("parent_id"));
     rb_gc_register_address(&current_context_value);
 
     mClayrb = rb_define_module("Clayrb");

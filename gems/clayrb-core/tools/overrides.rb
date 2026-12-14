@@ -91,7 +91,7 @@ module ClayrbGen
     # before the clay call, so bookkeeping only happens for calls that run.
     BEFORE = {
       "Clay__OpenElement" => "clayrb_ensure_configured();",
-      "Clay__ConfigureOpenElement" => "clayrb_before_configure();",
+      "Clay__ConfigureOpenElement" => "clayrb_before_configure(&p0);",
       "Clay__CloseElement" => "clayrb_before_close_element();"
     }.freeze
     AFTER = {

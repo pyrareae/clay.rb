@@ -32,11 +32,15 @@ void clayrb_require_no_layout(void);
 void clayrb_after_call(void);
 void clayrb_ensure_configured(void);
 void clayrb_after_open_element(void);
-void clayrb_before_configure(void);
+void clayrb_before_configure(const Clay_ElementDeclaration *declaration);
 void clayrb_after_configure(void);
 void clayrb_before_close_element(void);
 void clayrb_after_close_element(void);
 void clayrb_after_scroll_update(void);
+
+/* clay_impl.c: whether an element with this id was declared during the
+ * current layout (clay's hash map also holds earlier frames' elements). */
+bool clayrb_element_declared_this_frame(uint32_t id);
 
 NORETURN(void clayrb_raise_type(VALUE v, const char *type));
 NORETURN(void clayrb_raise_unknown_keys(VALUE hash, const char *type, const char *allowed));

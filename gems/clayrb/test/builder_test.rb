@@ -383,10 +383,10 @@ class BuilderTest < Minitest::Test
   def test_floating_parent_in_hover_overrides
     frame = proc do |c|
       c.box(:root, width: :grow, height: :grow, direction: :row) do
-        c.box([:row, 0], width: 5, height: 2) # clay needs the parent declared first
         c.box(:main, width: :grow, height: :grow) do
           c.box(:tip, width: 3, height: 1, hover: { floating: { to: :element, parent: [:row, 0], offset: [2, 3] } })
         end
+        c.box([:row, 0], width: 5, height: 2) # declared after its floating child
       end
     end
     @ui.layout(&frame)
@@ -394,6 +394,39 @@ class BuilderTest < Minitest::Test
     @ui.layout(&frame)
     row = @ui.bounds([:row, 0])
     assert_equal [row[:x] + 2, row[:y] + 3], @ui.bounds(:tip).values_at(:x, :y)
+  end
+
+  def test_floating_parent_in_either_order
+    [true, false, true].each do |child_first| # first frame, then each order again
+      @ui.layout do |c|
+        c.box(:root, width: :grow, height: :grow, direction: :column) do
+          tip = -> { c.box(:tip, width: 2, height: 1, floating: { to: :element, parent: :sidebar, offset: [1, 1] }) }
+          tip.call if child_first
+          c.box(:top, width: 4, height: 2)
+          c.box(:sidebar, width: 6, height: 3)
+          tip.call unless child_first
+        end
+      end
+      assert_equal({ x: 1.0, y: 3.0 }, @ui.bounds(:tip).slice(:x, :y))
+    end
+  end
+
+  def test_floating_parent_missing_names_the_parent
+    frame = proc do |c, sidebar|
+      c.box(:tip, width: 2, height: 1, floating: { to: :element, parent: [:side, :bar] })
+      c.box([:side, :bar], width: 6, height: 3) if sidebar
+    end
+    @ui.layout { |c| frame.call(c, true) }
+    err = assert_raises(Clayrb::Core::LayoutError) { @ui.layout { |c| frame.call(c, false) } }
+    id = @ui.element_id([:side, :bar]).to_h[:id]
+    assert_match(/floating element attaches to element id #{id} \(\[:side, :bar\]\), which wasn't declared this frame/,
+                 err.message)
+    assert_equal [{ type: :floating_container_parent_not_found, parent_id: id, parent_name: [:side, :bar],
+                    message: "floating element attaches to element id #{id} ([:side, :bar]), which wasn't declared this frame" }],
+                 err.errors
+    refute_nil err.render_commands
+    @ui.layout { |c| frame.call(c, true) } # still usable
+    assert_equal({ x: 0.0, y: 0.0 }, @ui.bounds(:tip).slice(:x, :y))
   end
 
   def test_hover

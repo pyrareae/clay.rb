@@ -164,7 +164,13 @@ module Clayrb
     # floating: { to: :parent | :root | :element, parent: id, offset: [x, y],
     #             expand: [w, h], z: 1, attach: [element_point, parent_point],
     #             pointer: :capture | :passthrough, clip: :none | :attached_parent }
-    # `parent:` takes any id box() takes (see #parent_id).
+    # `parent:` takes any id box() takes (see #parent_id). With `to: :element`
+    # the parent may be declared before or after the floating element, but it
+    # must be declared in the same frame (else Core::LayoutError, naming the
+    # parent). Two exceptions to "either order": `clip: :attached_parent`
+    # needs the parent declared first, and a parent that is itself inside
+    # another floating element must come first or the floating element needs
+    # a higher `z:` (else it is placed by the parent's previous-frame position).
     def floating(value, resolve_id = nil)
       check_keys!(value, FLOATING_KEYS, "floating")
       out = { attach_to: value.fetch(:to, :parent) }

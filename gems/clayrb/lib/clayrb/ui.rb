@@ -35,11 +35,13 @@ module Clayrb
     end
 
     # Builds one frame. Returns Clayrb::Core::RenderCommands (valid until the
-    # next #layout call).
+    # next #layout call). Raises Core::LayoutError if clay reported errors.
     def layout(&block)
       raise ArgumentError, "layout needs a block" unless block
 
       @context.layout { @builder.__frame(block) }
+    rescue Core::LayoutError => e
+      raise name_floating_parents(e)
     end
 
     # Call outside #layout, like #pointer, #scroll and #reset_measure_cache.
@@ -136,6 +138,24 @@ module Clayrb
     end
 
     private
+
+    # Errors about a missing floating parent carry its numeric :parent_id;
+    # add the name it was given (`floating: { parent: :sidebar }`), if known,
+    # to them and to the exception's message.
+    def name_floating_parents(error)
+      message = error.message
+      error.errors.each do |err|
+        next unless (parent = err[:parent_id])
+
+        name, = @id_cache.find { |_, id| id.to_h[:id] == parent }
+        next unless name
+
+        err[:parent_name] = name
+        err[:message] = err[:message].sub("element id #{parent}", "element id #{parent} (#{name.inspect})")
+        message = message.sub("element id #{parent},", "element id #{parent} (#{name.inspect}),")
+      end
+      message == error.message ? error : error.exception(message)
+    end
 
     def with_context
       @context.make_current unless @context.current?

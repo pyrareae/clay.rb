@@ -2050,7 +2050,7 @@ static VALUE clayrb_fn_configure_open_element(VALUE self, VALUE a0) {
     Clay_ElementDeclaration p0;
     memset(&p0, 0, sizeof(p0));
     clayrb_from_ruby_Clay_ElementDeclaration(a0, &p0);
-    clayrb_before_configure();
+    clayrb_before_configure(&p0);
     Clay__ConfigureOpenElement(p0);
     clayrb_after_configure();
     clayrb_after_call();
