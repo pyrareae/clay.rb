@@ -12,3 +12,5 @@ gems/clayrb-core/lib/clayrb/*.bundle
 # YARD output
 doc/
 .yardoc/
+# combined docs site (rake docs)
+site/

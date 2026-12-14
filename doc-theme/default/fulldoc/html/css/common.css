@@ -1,0 +1,445 @@
+/*
+ * clayrb docs theme. Shadows YARD's (empty) common.css, which is loaded after
+ * style.css on content pages and after full_list.css in the sidebar, so these
+ * rules override the defaults without forking the template.
+ */
+
+:root {
+	--bg: #ffffff;
+	--bg-soft: #f6f7f9;
+	--bg-code: #f4f5f7;
+	--fg: #1f2328;
+	--fg-muted: #656d76;
+	--border: #e4e7eb;
+	--accent: #7c3aed;
+	--accent-soft: #f1ebfe;
+	--accent-fg: #ffffff;
+
+	--hl-keyword: #cf222e;
+	--hl-string: #0a7a3d;
+	--hl-symbol: #953800;
+	--hl-constant: #6639ba;
+	--hl-comment: #6e7781;
+	--hl-ivar: #0550ae;
+
+	--font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+	--font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+	--radius: 6px;
+
+	color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #16161e;
+		--bg-soft: #1c1c26;
+		--bg-code: #20202c;
+		--fg: #d6d8e0;
+		--fg-muted: #8b8fa3;
+		--border: #2c2d3a;
+		--accent: #b69cff;
+		--accent-soft: #2a2440;
+		--accent-fg: #16161e;
+
+		--hl-keyword: #ff7b8a;
+		--hl-string: #9ece6a;
+		--hl-symbol: #e0af68;
+		--hl-constant: #bb9af7;
+		--hl-comment: #6b7089;
+		--hl-ivar: #7dcfff;
+	}
+}
+
+/* ---------- base ---------- */
+
+body {
+	font-family: var(--font-sans);
+	color: var(--fg);
+	background: var(--bg);
+}
+
+#main {
+	font-size: 15px;
+	line-height: 1.6;
+}
+
+a, a:visited,
+#content a, #content a:visited,
+#content a:hover {
+	color: var(--accent);
+	text-decoration: none;
+}
+#content a:hover { text-decoration: underline; }
+
+code, tt, pre, .signature, .summary_signature {
+	font-family: var(--font-mono);
+}
+
+/* ---------- layout ---------- */
+
+#main {
+	background: var(--bg);
+	padding: 0.5em 2.5em 3em;
+}
+
+#content {
+	max-width: 960px;
+}
+
+#nav {
+	border-right: 1px solid var(--border);
+}
+
+#header, #menu {
+	border-color: var(--border);
+}
+
+#menu {
+	color: var(--fg-muted);
+	padding-top: 1em;
+}
+#menu a, #menu a:visited { color: var(--fg-muted); }
+#menu a:hover { color: var(--accent); }
+#menu .title, #menu .title a { color: var(--fg); }
+
+#footer {
+	color: var(--fg-muted);
+	border-top: 1px solid var(--border);
+	padding-top: 1em;
+	margin-top: 3em;
+}
+#footer a, #footer a:visited { color: var(--fg-muted); }
+
+/* ---------- headings ---------- */
+
+h1, h2, h3, h4 {
+	color: var(--fg);
+	font-family: var(--font-sans);
+	font-weight: 650;
+	letter-spacing: -0.01em;
+}
+
+#main h1 {
+	font-size: 2em;
+	border-bottom: 1px solid var(--border);
+	padding-bottom: 0.3em;
+}
+
+h2 {
+	font-size: 1.35em;
+	border-bottom: 1px solid var(--border);
+	padding-bottom: 0.25em;
+	margin-top: 2em;
+}
+h2 small, h2 small a, h2 small a:visited { color: var(--fg-muted); }
+
+/* ---------- code ---------- */
+
+pre.code, .source_code pre, #filecontents pre.code, .tags pre.example,
+.docstring pre.code {
+	background: var(--bg-code);
+	color: var(--fg);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	padding: 0.9em 1.1em;
+	font-size: 13px;
+	line-height: 1.5;
+	overflow-x: auto;
+}
+
+.source_code {
+	background: transparent;
+}
+.source_code .lines {
+	color: var(--fg-muted);
+}
+.source_code pre.code {
+	border: 0;
+	padding: 0;
+}
+
+.docstring code, .docstring tt, .tags tt, .summary_desc tt, .summary_desc code,
+.docstring p > code, .docstring p > tt, .tags p > code, .tags p > tt,
+#filecontents code, #filecontents tt {
+	color: var(--hl-symbol);
+	background: var(--bg-code);
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	padding: 0.05em 0.35em;
+	font-size: 0.88em;
+}
+#filecontents pre code, .docstring pre code {
+	background: none;
+	border: 0;
+	padding: 0;
+	font-size: inherit;
+}
+
+pre.code .kw,
+pre.code .rubyid_require,
+pre.code .rubyid_extend,
+pre.code .rubyid_include { color: var(--hl-keyword); }
+pre.code .val,
+pre.code .tstring_content,
+pre.code .dstring,
+pre.code .regexp,
+.dregexp { color: var(--hl-string); }
+pre.code .symbol { color: var(--hl-symbol); }
+pre.code .constant,
+pre.code .const { color: var(--hl-constant); }
+pre.code .comment { color: var(--hl-comment); font-style: italic; }
+pre.code .ivar,
+pre.code .gvar { color: var(--hl-ivar); }
+pre.code .info.file { color: var(--fg-muted); }
+pre.code a, pre.code a:visited { color: inherit; }
+
+#content .summary_desc pre.code .id > .object_link a,
+#content .docstring pre.code .id > .object_link a { color: var(--accent); }
+#content .summary_desc pre.code .const > .object_link a,
+#content .docstring pre.code .const > .object_link a { color: var(--hl-constant); }
+
+/* ---------- method & constant listings ---------- */
+
+.box_info dl dt {
+	background: var(--bg-soft);
+	color: var(--fg-muted);
+	border-color: var(--border);
+}
+.box_info dl:nth-child(odd) > *,
+.box_info dl:nth-child(even) > * {
+	background: var(--bg-soft);
+	border-color: var(--border);
+}
+
+ul.summary li {
+	margin-bottom: 0.4em;
+}
+.summary_signature {
+	background: var(--bg-soft);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	padding: 0.35em 0.7em;
+}
+.summary_signature:hover {
+	background: var(--accent-soft);
+	border-color: var(--accent);
+}
+#content .summary_signature:hover a,
+#content .summary_signature:hover a:visited {
+	color: var(--accent);
+}
+.summary_desc {
+	color: var(--fg-muted);
+}
+
+.method_details {
+	border-top: 1px solid var(--border);
+	padding-top: 1em;
+	margin-top: 1.5em;
+}
+.method_details.first {
+	border-top: 0;
+}
+
+h3.signature {
+	background: var(--bg-soft);
+	border: 1px solid var(--border);
+	border-left: 3px solid var(--accent);
+	border-radius: var(--radius);
+	color: var(--fg);
+	font-size: 0.95em;
+	padding: 0.6em 0.9em;
+	margin-left: 0;
+}
+h3.signature .extras, h3.signature .aliases {
+	color: var(--fg-muted);
+}
+
+.tags .tag_title {
+	color: var(--fg);
+	font-weight: 600;
+}
+.tags ul .name {
+	font-family: var(--font-mono);
+	font-weight: 600;
+}
+
+.showSource, .showSource a, .showSource a:visited {
+	color: var(--fg-muted);
+	font-size: 0.85em;
+}
+
+.note, .docstring .note {
+	border-radius: 4px;
+}
+.note.title {
+	background: var(--accent-soft);
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+dl.constants dt {
+	font-family: var(--font-mono);
+}
+
+/* ---------- tables, TOC, file pages ---------- */
+
+#filecontents table {
+	border-collapse: collapse;
+}
+#filecontents table th,
+#filecontents table td {
+	border: 1px solid var(--border);
+	padding: 0.45em 0.8em;
+}
+#filecontents table th {
+	background: var(--bg-soft);
+}
+#filecontents table tr:nth-child(odd),
+#filecontents table tr:nth-child(even) {
+	background: transparent;
+}
+
+#toc {
+	background: var(--bg-soft);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	box-shadow: none;
+}
+#toc.hidden, #toc.hidden:hover {
+	background: var(--bg-soft);
+}
+
+li.r1, li.r2 {
+	background: transparent;
+}
+
+#search a, #search a:visited {
+	background: var(--bg-soft);
+	color: var(--fg);
+	border-color: var(--border);
+	box-shadow: none;
+}
+#search a.active {
+	background: var(--accent);
+	color: var(--accent-fg);
+}
+
+/* ---------- sidebar (full_list iframe) ---------- */
+
+.fixed_header {
+	background: var(--bg-soft);
+	border-bottom: 1px solid var(--border);
+}
+
+#full_list_nav, #full_list_nav a, #full_list_nav a:visited {
+	color: var(--fg-muted);
+}
+#full_list_nav a:hover { color: var(--accent); }
+
+#search input {
+	background: var(--bg);
+	color: var(--fg);
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	padding: 0.1em 0.4em;
+	font-family: var(--font-sans);
+}
+#search input:focus {
+	outline: 2px solid var(--accent);
+	outline-offset: -1px;
+}
+
+#full_list {
+	background: var(--bg-soft);
+}
+#full_list li,
+#full_list li.odd,
+#full_list li.even {
+	background: transparent;
+	color: var(--fg-muted);
+}
+#full_list li .item {
+	border-radius: 4px;
+	margin: 0 0.4em;
+}
+#full_list .item:hover {
+	background: var(--accent-soft);
+}
+#full_list li.clicked > .item {
+	background: var(--accent);
+	color: var(--accent-fg);
+}
+#full_list li.clicked > .item a,
+#full_list li.clicked > .item a:visited,
+#full_list li.clicked > .item small {
+	color: var(--accent-fg);
+}
+#full_list li small {
+	color: var(--fg-muted);
+}
+#noresults {
+	background: var(--bg-soft);
+	color: var(--fg-muted);
+}
+
+/* the sidebar iframe has its own <body> */
+body.frames, #content.insearch, .fixed_header + #full_list {
+	background: var(--bg-soft);
+}
+
+/* ---------- leftovers from the default palette ---------- */
+
+.toggleDefines,
+h2 small a, h2 small a:visited {
+	background: var(--bg-soft);
+	border-color: var(--border);
+	color: var(--accent);
+	box-shadow: none;
+}
+
+#content a:hover {
+	background: transparent;
+}
+
+.note.title.readonly,
+.note.title.writeonly,
+.note.title.constructor,
+.note.title.private {
+	background: var(--accent-soft);
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
+.note.todo, .note.private {
+	background: var(--bg-soft);
+	border-color: var(--border);
+	color: var(--fg);
+}
+.note.deprecated, .note.title.deprecated {
+	background: transparent;
+	border-color: var(--hl-keyword);
+	color: var(--hl-keyword);
+}
+
+h3.inherited, p.inherited {
+	color: var(--fg-muted);
+}
+
+#filecontents dt {
+	background: var(--bg-soft);
+}
+
+.docstring .object_link a,
+.summary_desc .object_link a {
+	border-radius: 4px;
+	padding: 0 4px;
+	font-family: var(--font-mono);
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+.summary_desc pre.code .object_link a,
+.docstring pre.code .object_link a {
+	background: inherit;
+	color: inherit;
+}
