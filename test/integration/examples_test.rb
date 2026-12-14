@@ -23,4 +23,10 @@ class ExamplesTest < Minitest::Test
   def test_terminal_demo_runs
     assert_includes run_example("examples/terminal_demo.rb", "--plain"), "Overview - clayrb"
   end
+
+  def test_reactive_todo_runs
+    out = run_example("examples/reactive_todo.rb", "--once")
+    assert_includes out, "Try clayrb-reactive"
+    assert_includes out, "3 items left"
+  end
 end

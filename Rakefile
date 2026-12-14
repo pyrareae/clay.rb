@@ -5,7 +5,7 @@
 
 require "rake/testtask"
 
-GEMS = %w[clayrb-core clayrb clayrb-terminal clayrb-raylib].freeze
+GEMS = %w[clayrb-core clayrb clayrb-terminal clayrb-raylib clayrb-signals clayrb-reactive].freeze
 
 def in_gem(name, task)
   Dir.chdir(File.join(__dir__, "gems", name)) { sh "bundle exec rake #{task}" }

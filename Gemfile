@@ -7,6 +7,8 @@ source "https://rubygems.org"
 gem "clayrb-core", path: "gems/clayrb-core"
 gem "clayrb", path: "gems/clayrb"
 gem "clayrb-terminal", path: "gems/clayrb-terminal"
+gem "clayrb-signals", path: "gems/clayrb-signals"
+gem "clayrb-reactive", path: "gems/clayrb-reactive"
 
 group :raylib do
   gem "clayrb-raylib", path: "gems/clayrb-raylib"

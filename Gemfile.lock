@@ -11,6 +11,18 @@ PATH
       raylib-bindings (~> 0.8)
 
 PATH
+  remote: gems/clayrb-reactive
+  specs:
+    clayrb-reactive (0.1.0)
+      clayrb (~> 0.1)
+      clayrb-signals (~> 0.1)
+
+PATH
+  remote: gems/clayrb-signals
+  specs:
+    clayrb-signals (0.1.0)
+
+PATH
   remote: gems/clayrb-terminal
   specs:
     clayrb-terminal (0.1.0)
@@ -74,6 +86,8 @@ DEPENDENCIES
   clayrb!
   clayrb-core!
   clayrb-raylib!
+  clayrb-reactive!
+  clayrb-signals!
   clayrb-terminal!
   kramdown (~> 2.4)
   minitest (~> 5.25)
