@@ -28,6 +28,7 @@ const void *clayrb_precompiled_data(VALUE v, int record);
 /* Guards and hooks injected by the generator. */
 void clayrb_require_context(void);
 void clayrb_require_layout(void);
+void clayrb_require_no_layout(void);
 void clayrb_after_call(void);
 void clayrb_ensure_configured(void);
 void clayrb_after_open_element(void);

@@ -96,7 +96,6 @@ module FileBrowser
       return nil unless entry
       return @preview if @preview && @preview.entry.equal?(entry)
 
-      @ui.scroll_to(:text_view, x: 0, y: 0) # new file: start at the top
       @preview = Preview.for(entry)
     end
 
@@ -204,6 +203,9 @@ module FileBrowser
 
       @last_selection_key = key
       @selection_changed_at = now
+      # New file: start the text preview at the top. Runs before the layout
+      # because scroll positions can only be set outside one.
+      @ui.scroll_to(:text_view, x: 0, y: 0)
     end
 
     def click(_x, y)

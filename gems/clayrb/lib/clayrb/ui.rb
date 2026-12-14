@@ -42,6 +42,7 @@ module Clayrb
       @context.layout { @builder.__frame(block) }
     end
 
+    # Call outside #layout, like #pointer, #scroll and #reset_measure_cache.
     def resize(width, height)
       @width = width
       @height = height
@@ -78,7 +79,8 @@ module Clayrb
     end
 
     # Moves a scroll container (an element declared with `scroll:`). Omitted
-    # axes keep their current position. Takes effect on the next #layout.
+    # axes keep their current position. Takes effect on the next #layout;
+    # call it outside #layout (raises Core::LayoutStateError inside one).
     # @example Keep row 12 in view (rows 1 unit tall)
     #   ui.scroll_to(:list, y: -12)
     # @param id [Symbol, String, Array] element id, as given to `box`

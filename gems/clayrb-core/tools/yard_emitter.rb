@@ -61,8 +61,11 @@ module ClayrbGen
         `ArgumentError`/`RangeError`.
 
         Every function needs a current {Context}; element functions also need
-        to run between {begin_layout} and {end_layout}. Calls in the wrong
-        state raise {LayoutStateError} instead of crashing clay.
+        to run between {begin_layout} and {end_layout}, while input and
+        frame-setup functions ({set_pointer_state}, {update_scroll_containers},
+        {set_layout_dimensions}, {reset_measure_text_cache},
+        {set_scroll_position}) must run outside one. Calls in the wrong state
+        raise {LayoutStateError} instead of crashing clay.
 
         @example One frame with the raw API
           ctx = Clayrb::Core::Context.new(width: 80, height: 24, measure_text: ->(t, _) { [t.size, 1] })
@@ -124,6 +127,8 @@ module ClayrbGen
     def state_note(cname)
       if Overrides::REQUIRES_LAYOUT.include?(cname)
         "Only valid between {begin_layout} and {end_layout}."
+      elsif Overrides::OUTSIDE_LAYOUT.include?(cname)
+        Overrides::OUTSIDE_LAYOUT_NOTE
       elsif Overrides::CONTEXT_FREE.include?(cname)
         "Works without a current {Context}."
       end

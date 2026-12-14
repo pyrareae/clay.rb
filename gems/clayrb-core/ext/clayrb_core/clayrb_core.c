@@ -385,6 +385,12 @@ void clayrb_require_layout(void) {
         rb_raise(eLayoutStateError, "only valid between begin_layout and end_layout");
 }
 
+void clayrb_require_no_layout(void) {
+    clayrb_require_context();
+    if (clayrb_current->in_layout)
+        rb_raise(eLayoutStateError, "only valid outside a layout (before begin_layout or after end_layout)");
+}
+
 void clayrb_after_call(void) {
     clayrb_context *ctx = clayrb_current;
     if (ctx && !NIL_P(ctx->pending_exception)) {
@@ -898,9 +904,12 @@ static VALUE raw_on_hover(int argc, VALUE *argv, VALUE self) {
 }
 
 /* set_scroll_position(element_id, position) -> true/false
- * Writes a scroll container's position (clay hands out a pointer to it). */
+ * Writes a scroll container's position (clay hands out a pointer to it).
+ * Outside a layout only: mid-layout, entries for containers not yet
+ * re-declared this frame point at slots of the half-built layoutElements
+ * array, so the lookup can spuriously fail or read another element's config. */
 static VALUE raw_set_scroll_position(VALUE self, VALUE id, VALUE position) {
-    clayrb_require_context();
+    clayrb_require_no_layout();
     Clay_ElementId eid;
     memset(&eid, 0, sizeof(eid));
     clayrb_from_ruby_Clay_ElementId(id, &eid);
