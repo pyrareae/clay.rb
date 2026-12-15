@@ -34,6 +34,46 @@ puts renderer.to_ansi(commands)
 See [`examples/walkthrough.rb`](examples/walkthrough.rb) for a tour of every
 layer, from `Clayrb::Core::Raw` (1:1 with C) up to components.
 
+### Themes
+
+clay has no theming: every element carries concrete colors and sizes. A
+`Clayrb::Theme` adds named tokens that styles and options refer to:
+
+```ruby
+DARK = Clayrb::Theme.new(
+  colors: { surface: "#313244", text: "#cdd6f4", accent: :blue }, # :blue aliases a palette color
+  sizes: { sm: 1, md: 2 },
+  fonts: { mono: 1 },
+  styles: { card: Clayrb::Style.new(bg: :surface, padding: :md, text: { color: :text }),
+            code: Clayrb::Style.text(font: :mono, color: :accent) }
+)
+LIGHT = DARK.merge(colors: { surface: "#eff1f5", text: "#4c4f69" })
+
+ui = Clayrb::UI.new(width: 60, height: 10, measure_text: renderer, theme: DARK)
+ui.layout do |c|
+  c.box(:card, :card, gap: :sm) do       # the theme's :card style, a size token
+    c.text "inherits the card's text color"
+    c.text "puts 1", :code
+  end
+  c.with_theme(LIGHT) { c.box(:inset, :card) }
+end
+ui.theme = LIGHT # from the next frame on
+```
+
+- Tokens work in colors (`bg:`, border and text `color:`), sizes (`padding:`,
+  `gap:`, `radius:`, fixed `width:`/`height:`, border widths, text
+  `size:`/`spacing:`/`line_height:`) and text `font:`.
+- Every theme inherits `Theme::DEFAULT`, whose colors are the built-in names
+  (`:red`, `:white`, ...), so code without a theme is unchanged, and a theme can
+  redefine them.
+- A `Style` compiles once per theme it is used with (once in total if it has
+  no tokens), so switching themes doesn't make frames slower.
+- `text:` on a box or Style sets the default text style for everything inside,
+  layered option by option on the one inherited from outer boxes.
+
+`examples/file_browser/theme.rb` puts a palette, named styles and per-renderer
+sizes (pixels for raylib, cells for the terminal) in one theme.
+
 ## Setup
 
 ```sh
@@ -124,7 +164,8 @@ Tips:
 
 - **Use `Clayrb::Style` for anything declared per frame.** A style is
   translated and converted to a C struct once (`Style#to_core`); using it is a
-  memcpy, and per-use overrides are applied field by field in C.
+  memcpy, and per-use overrides are applied field by field in C. Styles
+  with theme tokens are compiled once per theme.
 - At the core level, `Clayrb::Core::Structs::<Name>.new(hash)` precompiles any
   clay struct. The objects own their strings and referenced Ruby objects, and
   are accepted anywhere a Hash is (`Raw.configure_open_element(decl)`,

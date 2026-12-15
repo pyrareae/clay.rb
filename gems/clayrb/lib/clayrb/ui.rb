@@ -5,6 +5,7 @@ require_relative "ui/version"
 require_relative "ui/color"
 require_relative "ui/sizing"
 require_relative "ui/declaration"
+require_relative "ui/theme"
 require_relative "ui/style"
 require_relative "ui/component"
 require_relative "ui/builder"
@@ -23,14 +24,18 @@ module Clayrb
   #
   # `builder:` is the Builder subclass layouts are built with, for extensions
   # that add DSL methods (e.g. clayrb-reactive).
+  #
+  # `theme:` (a Clayrb::Theme, default Theme::DEFAULT) resolves the tokens in
+  # styles and options (`bg: :surface`); change it with #theme=.
   class UI
     Raw = Core::Raw
 
-    attr_reader :context, :width, :height, :builder
+    attr_reader :context, :width, :height, :builder, :theme
 
-    def initialize(width:, height:, measure_text:, builder: Builder, **context_options)
+    def initialize(width:, height:, measure_text:, builder: Builder, theme: Theme::DEFAULT, **context_options)
       @width = width
       @height = height
+      self.theme = theme
       @context = Core::Context.new(width: width, height: height,
                                    measure_text: measurer(measure_text), **context_options)
       @builder = builder.new(self)
@@ -45,6 +50,14 @@ module Clayrb
       @context.layout { @builder.__frame(block) }
     rescue Core::LayoutError => e
       raise name_floating_parents(e)
+    end
+
+    # Switches theme; takes effect at the next #layout. Each Style compiles
+    # once for a theme it hasn't seen, so switching back and forth is cheap.
+    def theme=(theme)
+      raise ArgumentError, "theme: expected a Clayrb::Theme, got #{theme.inspect}" unless theme.is_a?(Theme)
+
+      @theme = theme
     end
 
     # Call outside #layout, like #pointer, #scroll and #reset_measure_cache.

@@ -127,7 +127,7 @@ class BuilderTest < Minitest::Test
 
   def test_text_rejects_other_styles
     err = assert_raises(ArgumentError) { @ui.layout { |c| c.text "T", Clayrb::Style.new(bg: :red) } }
-    assert_match(/TextStyle or Hash, got Clayrb::Style/, err.message)
+    assert_match(/TextStyle, Hash or theme style name, got Clayrb::Style/, err.message)
   end
 
   def border_width(cmds)
