@@ -29,6 +29,12 @@ PATH
       clayrb-core (~> 0.1)
 
 PATH
+  remote: gems/clayrb-web
+  specs:
+    clayrb-web (0.1.0)
+      clayrb-core (~> 0.1)
+
+PATH
   remote: gems/clayrb
   specs:
     clayrb (0.1.0)
@@ -90,6 +96,7 @@ DEPENDENCIES
   clayrb-reactive!
   clayrb-signals!
   clayrb-terminal!
+  clayrb-web!
   kramdown (~> 2.4)
   minitest (~> 5.25)
   rake (~> 13.0)

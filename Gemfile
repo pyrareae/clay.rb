@@ -9,6 +9,7 @@ gem "clayrb", path: "gems/clayrb"
 gem "clayrb-terminal", path: "gems/clayrb-terminal"
 gem "clayrb-signals", path: "gems/clayrb-signals"
 gem "clayrb-reactive", path: "gems/clayrb-reactive"
+gem "clayrb-web", path: "gems/clayrb-web"
 
 group :raylib do
   gem "clayrb-raylib", path: "gems/clayrb-raylib"

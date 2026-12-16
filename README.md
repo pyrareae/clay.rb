@@ -10,7 +10,8 @@ C UI layout library, split into small gems:
 | `gems/clayrb-terminal` | `Clayrb::Terminal` | ANSI / plain-text renderer | core |
 | `gems/clayrb-raylib` | `Clayrb::Raylib` | raylib window renderer | core, raylib-bindings |
 | `gems/clayrb-signals` | `Clayrb::Signals` | signals, computeds, effects (Vue/Solid style), no clay | - |
-| `gems/clayrb-reactive` | `Clayrb::Reactive` | stateful components, event handlers, on-demand frames; terminal and raylib hosts | clayrb, signals |
+| `gems/clayrb-reactive` | `Clayrb::Reactive` | stateful components, event handlers, on-demand frames; terminal, raylib and web hosts | clayrb, signals |
+| `gems/clayrb-web` | `Clayrb::Web` | browser `<canvas>` renderer for Ruby in ruby.wasm (see [`web/`](web/README.md)) | core, js (in the browser) |
 
 Renderers never depend on the DSL. The contract between layers is clayrb-core's
 render-command format plus a `measure_text(text, config) -> [w, h]` callable.
@@ -45,6 +46,7 @@ bundle exec ruby examples/raylib_demo.rb           # needs a display
 bundle exec ruby examples/file_browser.rb /usr/bin # file browser + preview (--terminal for TUI)
 bundle exec ruby examples/reactive_todo.rb         # clayrb-reactive todo list (--terminal for TUI)
 bundle exec ruby examples/reactive_file_browser.rb # the file browser on clayrb-reactive (--terminal for TUI)
+bundle exec rake web:build web:serve               # in the browser via ruby.wasm (slow first build; see web/README.md)
 ```
 
 ### HiDPI and Wayland

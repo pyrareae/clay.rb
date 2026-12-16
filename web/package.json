@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "Only for web/tools (running ruby.wasm under Node); the page loads these from a CDN.",
+  "type": "module",
+  "devDependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
+    "@ruby/wasm-wasi": "2.10.1"
+  }
+}

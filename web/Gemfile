@@ -1,0 +1,17 @@
+# frozen_string_literal: true
+
+# Bundle for the browser build (rake web:build). Only gems that run inside
+# ruby.wasm belong here: clayrb-core's C extension is compiled to WASM and
+# statically linked into the Ruby binary by `rbwasm build`.
+source "https://rubygems.org"
+
+gem "clayrb-core", path: "../gems/clayrb-core"
+gem "clayrb", path: "../gems/clayrb"
+gem "clayrb-web", path: "../gems/clayrb-web"
+gem "clayrb-signals", path: "../gems/clayrb-signals"
+gem "clayrb-reactive", path: "../gems/clayrb-reactive"
+gem "js", "~> 2.10"
+
+group :build do
+  gem "ruby_wasm", "~> 2.10"
+end

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>clayrb in the browser</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #1e1e2e; color: #cdd6f4; font: 14px system-ui, sans-serif; }
+    body { display: flex; flex-direction: column; }
+    nav { display: flex; gap: 12px; align-items: center; padding: 8px 12px; background: #181825; }
+    nav a { color: #89b4fa; text-decoration: none; }
+    nav a[aria-current] { color: #cdd6f4; font-weight: 600; }
+    #status { margin-left: auto; color: #7f849c; }
+    #app { flex: 1; min-height: 0; width: 100%; display: block; outline: none; touch-action: none; }
+  </style>
+</head>
+<body>
+  <nav>
+    <strong>clayrb</strong>
+    <a href="?demo=todo">todo (reactive)</a>
+    <a href="?demo=dashboard">dashboard</a>
+    <span id="status">loading ruby.wasm…</span>
+  </nav>
+  <canvas id="app"></canvas>
+  <script type="module">
+    import { boot } from "./clayrb-web.js";
+
+    const demos = {
+      todo: ["demos/todo.rb", "examples/reactive_todo/app.rb"],
+      dashboard: ["demos/dashboard.rb", "examples/shared/dashboard.rb"],
+    };
+    const name = new URLSearchParams(location.search).get("demo") ?? "todo";
+    const files = demos[name] ?? demos.todo;
+    document.querySelector(`nav a[href="?demo=${name}"]`)?.setAttribute("aria-current", "page");
+    const status = document.querySelector("#status");
+    const t0 = performance.now();
+    try {
+      await boot({ wasm: "./ruby.wasm", base: "./app/", files });
+      status.textContent = `started in ${Math.round(performance.now() - t0)} ms`;
+    } catch (e) {
+      status.textContent = `failed: ${e.message}`;
+      throw e;
+    }
+  </script>
+</body>
+</html>

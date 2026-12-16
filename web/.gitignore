@@ -1,0 +1,6 @@
+# rbwasm build cache (Ruby sources, WASI SDK, compiled Ruby) and output
+/build/
+/rubies/
+/dist/
+/.bundle/
+/node_modules/
