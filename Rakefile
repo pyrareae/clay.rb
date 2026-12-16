@@ -129,7 +129,9 @@ namespace :gems do
   def published?(name, version)
     require "net/http"
     require "json"
-    res = Net::HTTP.get_response(URI("https://rubygems.org/api/v1/versions/#{name}.json"))
+    # The query string bypasses the CDN, which can keep serving a cached 404
+    # for a while after a gem's first push.
+    res = Net::HTTP.get_response(URI("https://rubygems.org/api/v1/versions/#{name}.json?t=#{Time.now.to_i}"))
     return false if res.is_a?(Net::HTTPNotFound)
     res.value # raise on any other non-2xx
     JSON.parse(res.body).any? { |v| v["number"] == version }
