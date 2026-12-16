@@ -5,13 +5,29 @@ C UI layout library, split into small gems:
 
 | gem | module | what it is | depends on |
 |---|---|---|---|
-| `gems/clayrb-core` | `Clayrb::Core` | C extension; bindings **generated** from `clay.h` | - |
-| `gems/clayrb` | `Clayrb::UI` | block DSL, styles, components | core |
-| `gems/clayrb-terminal` | `Clayrb::Terminal` | ANSI / plain-text renderer | core |
-| `gems/clayrb-raylib` | `Clayrb::Raylib` | raylib window renderer | core, raylib-bindings |
-| `gems/clayrb-signals` | `Clayrb::Signals` | signals, computeds, effects (Vue/Solid style), no clay | - |
-| `gems/clayrb-reactive` | `Clayrb::Reactive` | stateful components, event handlers, on-demand frames; terminal, raylib and web hosts | clayrb, signals |
-| `gems/clayrb-web` | `Clayrb::Web` | browser `<canvas>` renderer for Ruby in ruby.wasm (see [`web/`](web/README.md)) | core, js (in the browser) |
+| [`clayrb-core`](https://rubygems.org/gems/clayrb-core) | `Clayrb::Core` | C extension; bindings **generated** from `clay.h` | - |
+| [`clayrb`](https://rubygems.org/gems/clayrb) | `Clayrb::UI` | block DSL, styles, components | core |
+| [`clayrb-terminal`](https://rubygems.org/gems/clayrb-terminal) | `Clayrb::Terminal` | ANSI / plain-text renderer | core |
+| [`clayrb-raylib`](https://rubygems.org/gems/clayrb-raylib) | `Clayrb::Raylib` | raylib window renderer | core, raylib-bindings |
+| [`clayrb-signals`](https://rubygems.org/gems/clayrb-signals) | `Clayrb::Signals` | signals, computeds, effects (Vue/Solid style), no clay | - |
+| [`clayrb-reactive`](https://rubygems.org/gems/clayrb-reactive) | `Clayrb::Reactive` | stateful components, event handlers, on-demand frames; terminal, raylib and web hosts | clayrb, signals |
+| [`clayrb-web`](https://rubygems.org/gems/clayrb-web) | `Clayrb::Web` | browser `<canvas>` renderer for Ruby in ruby.wasm (see [`web/`](web/README.md)) | core, js (in the browser) |
+
+## Installation
+
+The gems are on [rubygems.org](https://rubygems.org/gems/clayrb). Add the DSL
+and the renderer you want; clayrb-core builds its C extension on install, so
+you need a C compiler:
+
+```ruby
+# Gemfile
+gem "clayrb"
+gem "clayrb-terminal"   # and/or clayrb-raylib, clayrb-web
+gem "clayrb-reactive"   # optional: components, events, on-demand frames
+```
+
+`clayrb-signals` doesn't depend on clay at all and can be used on its own.
+Each gem's source is in `gems/<name>`.
 
 Renderers never depend on the DSL. The contract between layers is clayrb-core's
 render-command format plus a `measure_text(text, config) -> [w, h]` callable.
@@ -83,7 +99,9 @@ ui.theme = LIGHT # from the next frame on
 `examples/file_browser/theme.rb` puts a palette, named styles and per-renderer
 sizes (pixels for raylib, cells for the terminal) in one theme.
 
-## Setup
+## Development
+
+To work on clayrb itself, from a checkout:
 
 ```sh
 bundle install
@@ -226,6 +244,20 @@ the repo root: DSL + terminal snapshot tests (`snapshots/*.txt`), examples
 still running, and one layout driving both renderers. It sits at the root
 because no published gem depends on both the DSL and a renderer, so no gem
 needs a sibling as a test-only dependency.
+
+## Releasing
+
+All gems share a version. Bump every `version.rb`, commit, then:
+
+```sh
+bundle exec rake gems:publish
+git push origin main vX.Y.Z
+```
+
+`gems:publish` runs the tests, builds the gems into `pkg/`, pushes each one
+not yet on rubygems.org in dependency order (asking for an OTP code per gem;
+set `GEM_HOST_OTP_CODE` to give one up front) and tags the release. If a push
+fails partway, rerun it: versions already published are skipped.
 
 ## License
 
