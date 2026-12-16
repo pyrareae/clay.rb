@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= h(page.title) %><%= " · clayrb" unless page.index? %></title>
+<% if page.description %>
+  <meta name="description" content="<%= h(page.description) %>">
+<% end %>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%237c3aed%22/%3E%3Crect x=%223%22 y=%223%22 width=%224%22 height=%2210%22 rx=%221%22 fill=%22white%22/%3E%3Crect x=%229%22 y=%223%22 width=%224%22 height=%224%22 rx=%221%22 fill=%22white%22/%3E%3Crect x=%229%22 y=%229%22 width=%224%22 height=%224%22 rx=%221%22 fill=%22white%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="<%= root %>assets/site.css">
+<% if page.playground? %>
+  <link rel="modulepreload" href="<%= root %>assets/clayrb-web.js">
+<% end %>
+  <script type="module" src="<%= root %>assets/<%= page.playground? ? "playground" : "code" %>.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <button class="nav-toggle" type="button" aria-label="Menu" aria-controls="sidebar" aria-expanded="false"
+            onclick="const o = document.body.classList.toggle('nav-open'); this.setAttribute('aria-expanded', o)">☰</button>
+    <a class="brand" href="<%= root %>index.html">clayrb</a>
+    <nav class="toplinks">
+      <a href="<%= root %>guide/layout.html"<%= ' aria-current="true"' if page.section == "Guide" %>>Guide</a>
+      <a href="<%= root %>tutorial/index.html"<%= ' aria-current="true"' if page.section == "Tutorial" %>>Tutorial</a>
+      <a href="<%= root %>api/index.html">API</a>
+      <a href="<%= repo %>">GitHub</a>
+    </nav>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+<% nav.each do |group| %>
+      <div class="nav-group">
+        <div class="nav-title"><%= h(group[:title]) %></div>
+        <ul>
+<% group[:pages].each do |p| %>
+          <li><a href="<%= root %><%= p.href %>"<%= ' aria-current="page"' if p.equal?(page) %>><%= h(p.nav_title) %></a></li>
+<% end %>
+        </ul>
+      </div>
+<% end %>
+      <div class="nav-group">
+        <div class="nav-title">Reference</div>
+        <ul>
+          <li><a href="<%= root %>api/index.html">API docs (YARD)</a></li>
+        </ul>
+      </div>
+    </aside>
+    <main class="content">
+      <article>
+<%= body %>
+      </article>
+      <nav class="pager">
+<% if prev_page %>
+        <a class="prev" href="<%= root %><%= prev_page.href %>"><span>Previous</span><%= h(prev_page.nav_title) %></a>
+<% end %>
+<% if next_page %>
+        <a class="next" href="<%= root %><%= next_page.href %>"><span>Next</span><%= h(next_page.nav_title) %></a>
+<% end %>
+      </nav>
+      <footer class="footer">
+        clayrb is zlib-licensed, like <a href="https://github.com/nicbarker/clay">clay</a>.
+        <a href="<%= repo %>/edit/main/docs/<%= page.source %>">Edit this page</a>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,5 +1,8 @@
 name: docs
 
+# The docs site: the guide and tutorial (docs/, with runnable examples),
+# the API docs (YARD, at /api) and ruby.wasm with clayrb for the examples.
+
 on:
   push:
     branches: [main]
@@ -17,15 +20,31 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      BUNDLE_WITHOUT: raylib # no window needed to build docs
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"
-      # Only the doc toolchain: YARD reads the C source directly, so there is
-      # no need to bundle raylib or compile the extension.
-      - run: gem install yard kramdown kramdown-parser-gfm
-      - run: yard doc
+          bundler-cache: true
+      - run: sudo apt-get update && sudo apt-get install -y libyaml-dev
+
+      # The first ruby.wasm build downloads the WASI SDK and compiles Ruby
+      # (slow); with web/build and web/rubies restored it only relinks with
+      # the current gems. The key changes when the wasm toolchain inputs do.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            web/build
+            web/rubies
+          key: ruby-wasm-${{ runner.os }}-${{ hashFiles('web/Gemfile.lock', 'web/build.rb', 'gems/clayrb-core/ext/**') }}
+          restore-keys: ruby-wasm-${{ runner.os }}-
+      - run: bundle exec rake web:wasm
+
+      - name: Check the docs examples still run
+        run: bundle exec rake compile && bundle exec ruby -Itest/integration test/integration/docs_examples_test.rb
+      - run: bundle exec rake docs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

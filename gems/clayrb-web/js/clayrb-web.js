@@ -37,6 +37,16 @@ export class ClayrbCanvas {
     this.input.focus({ preventScroll: true });
   }
 
+  hasFocus() {
+    return document.activeElement === this.input;
+  }
+
+  // Removes the hidden textarea (Clayrb::Web::Window#close).
+  destroy() {
+    this.input.remove();
+    this.onImageLoad = null;
+  }
+
   // Text typed since the last call (the textarea is emptied).
   takeText() {
     const text = this.input.value;

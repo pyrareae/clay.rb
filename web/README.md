@@ -84,6 +84,12 @@ handlers and animation frames.
 - **Images**: `window.renderer.load_image("cat.png")` (a URL, or any
   `JS::Object` `drawImage` accepts) returns an image for `image:`. It draws
   once decoded; the reactive host redraws when it loads.
+- **Wheel**: by default the wheel over the canvas always goes to the
+  layout. For a canvas inside a scrolling page, `capture_wheel: :focused`
+  only takes it while the canvas has focus.
+- **Tearing down**: `host.stop` stops a reactive app and `window.close`
+  removes the window's listeners and hidden input from the page, so another
+  app can be mounted on a new canvas (the docs playground does this).
 - **Keys** arrive as the same symbols as in the terminal and raylib hosts
   (`:enter`, `:up`, Ctrl/Alt + letter as `:a` with mods); typed characters as
   text. The canvas takes focus when clicked.

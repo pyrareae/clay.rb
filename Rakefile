@@ -34,11 +34,41 @@ end
 desc "Build API docs for clayrb-core (gems/clayrb-core/doc)"
 task(:doc) { in_gem("clayrb-core", "doc") }
 
-desc "Build the combined docs site for all gems into site/ (see .yardopts)"
-task(:docs) { sh "bundle exec yard doc" }
+desc "Build the docs site into site/: the guide (docs/), API docs (site/api), ruby.wasm (site/wasm)"
+task docs: %w[docs:guide docs:api docs:wasm]
 
-desc "Serve the combined docs at http://localhost:8808, reloading on change"
-task("docs:serve") { sh "bundle exec yard server --reload" }
+namespace :docs do
+  SITE = File.join(__dir__, "site")
+
+  desc "Build the guide and tutorial (docs/*.md) into site/"
+  task(:guide) { ruby "docs/build.rb", SITE }
+
+  desc "Build the combined API docs for all gems into site/api (see .yardopts)"
+  task(:api) { sh "bundle exec yard doc" }
+
+  # The examples need ruby.wasm with clayrb (rake web:wasm). It's shipped
+  # gzipped and inflated in the browser, as not every static host
+  # compresses .wasm.
+  desc "Copy web/dist/ruby.wasm (gzipped) into site/wasm for the runnable examples"
+  task :wasm do
+    require "zlib"
+    wasm = File.join(__dir__, "web/dist/ruby.wasm")
+    unless File.exist?(wasm)
+      warn "docs:wasm: #{wasm} is missing, so the examples won't run (build it with rake web:wasm)"
+      next
+    end
+    mkdir_p File.join(SITE, "wasm")
+    dest = File.join(SITE, "wasm/ruby.wasm.gz")
+    Zlib::GzipWriter.open(dest, Zlib::BEST_COMPRESSION) { |gz| gz.write(File.binread(wasm)) }
+    puts "#{dest}: #{File.size(dest) / 1024 / 1024} MB"
+  end
+
+  desc "Serve site/ at http://localhost:8000 (PORT=...)"
+  task(:serve) { ruby "web/serve.rb", SITE }
+
+  desc "Serve the API docs at http://localhost:8808, reloading on change"
+  task("api:serve") { sh "bundle exec yard server --reload" }
+end
 
 desc "Per-phase frame timings (ROWS=1000)"
 task bench: :compile do

@@ -40,9 +40,17 @@ module Clayrb
       # @param fonts [Array<String>] CSS font-family lists, index = clay font_id
       # @param background [String, nil] CSS color the canvas is cleared to
       #   (nil: transparent, the page shows through)
+      # @param capture_wheel [true, :focused] true: the wheel over the canvas
+      #   always goes to the layout (the page never scrolls under it).
+      #   :focused: only while the canvas has keyboard focus (it gets it when
+      #   clicked), for canvases embedded in a scrolling page.
       # @param renderer_options passed to Renderer.new (line_height:, on_custom:)
       def initialize(canvas = "canvas", fonts: ["system-ui, sans-serif"], background: nil,
-                     scroll_speed: 1.0, **renderer_options)
+                     scroll_speed: 1.0, capture_wheel: true, **renderer_options)
+        unless [true, :focused].include?(capture_wheel)
+          raise ArgumentError, "capture_wheel: expected true or :focused, got #{capture_wheel.inspect}"
+        end
+
         el = canvas.is_a?(String) ? JS.global[:document].querySelector(canvas) : canvas
         raise ArgumentError, "no canvas matches #{canvas.inspect}" if el.nil? || el == JS::Null
 
@@ -52,6 +60,9 @@ module Clayrb
         @drawer = JsDrawer.new(JS.global[:ClayrbCanvas].new(@canvas, options.to_js))
         @renderer = Renderer.new(@drawer, **renderer_options)
         @scroll_speed = scroll_speed
+        @capture_wheel = capture_wheel
+        @listeners = []
+        @closed = false
         @frame_count = 0
         @pointer = [0.0, 0.0, false]
         @wheel = [0.0, 0.0]
@@ -101,6 +112,28 @@ module Clayrb
         @animating = nil
       end
 
+      # Detaches from the page for good: stops frames, removes the DOM
+      # listeners, the ResizeObserver and the hidden text input. The canvas
+      # keeps its last frame. Stop a reactive host (Host#stop) before
+      # closing its window.
+      def close
+        return if @closed
+
+        @closed = true
+        @animating = nil
+        @on_frame = nil
+        @listeners.each { |target, type, fn| target.removeEventListener(type, fn) }
+        @listeners.clear
+        @resize_observer&.disconnect
+        @resize_observer = nil
+        @drawer.js.call(:destroy)
+      end
+
+      def closed? = @closed
+
+      # Does the canvas have keyboard focus?
+      def focused? = @drawer.js.call(:hasFocus) == JS::True
+
       # One frame of #animate, for loops of your own.
       def step(ui, &block)
         ui.resize(width, height)
@@ -125,7 +158,7 @@ module Clayrb
       # hosts call it when they have something to draw.
       def request_frame(&block)
         @on_frame = block if block
-        return if @frame_requested
+        return if @frame_requested || @closed
 
         @frame_requested = true
         JS.global.requestAnimationFrame(@frame_callback)
@@ -147,6 +180,8 @@ module Clayrb
 
       def run_frame
         @frame_requested = false
+        return if @closed
+
         sync_size
         if @animating
           @animating.call
@@ -182,6 +217,8 @@ module Clayrb
         on_dom(@canvas, "pointercancel") { |e| pointer_event(e, false) }
         on_dom(@canvas, "pointermove") { |e| pointer_event(e, @pointer[2]) }
         on_dom(@canvas, "wheel", passive: false) do |e|
+          next if @capture_wheel == :focused && !focused?
+
           e.preventDefault
           unit = case e[:deltaMode].to_i
                  when 1 then LINE_HEIGHT_PX
@@ -209,7 +246,10 @@ module Clayrb
 
       def on_dom(target, type, passive: nil, &block)
         options = passive.nil? ? {} : { passive: passive }
-        target.addEventListener(type, ->(e) { block.call(e) }, options.to_js)
+        # Converted once, so #close can remove the same function.
+        fn = ->(e) { block.call(e) }.to_js
+        target.addEventListener(type, fn, options.to_js)
+        @listeners << [target, type, fn]
       end
 
       def pointer_event(e, down)

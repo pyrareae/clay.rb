@@ -35,6 +35,14 @@ puts renderer.to_ansi(commands)
 See [`examples/walkthrough.rb`](examples/walkthrough.rb) for a tour of every
 layer, from `Clayrb::Core::Raw` (1:1 with C) up to components.
 
+**Documentation:** [pyrareae.github.io/clay.rb](https://pyrareae.github.io/clay.rb/)
+has a guide and a step-by-step tutorial whose examples run in the browser
+(ruby.wasm), plus the API docs. Its source is in [`docs/`](docs/build.rb):
+
+```sh
+bundle exec rake web:wasm docs docs:serve   # http://localhost:8000
+```
+
 ### Themes
 
 clay has no theming: every element carries concrete colors and sizes. A
