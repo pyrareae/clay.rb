@@ -3,6 +3,8 @@ gems/clayrb-core/tmp/
 gems/clayrb-core/lib/clayrb/*.so
 gems/clayrb-core/lib/clayrb/*.bundle
 *.gem
+# rake gems:build
+pkg/
 .bundle/
 # raylib demo screenshots
 *.png

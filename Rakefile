@@ -118,6 +118,53 @@ namespace :web do
   task(:serve) { ruby "web/serve.rb" }
 end
 
+namespace :gems do
+  PKG = File.join(__dir__, "pkg")
+
+  def gem_version(name)
+    spec = Dir.chdir(File.join(__dir__, "gems", name)) { Gem::Specification.load("#{name}.gemspec") }
+    spec.version.to_s
+  end
+
+  def published?(name, version)
+    require "net/http"
+    require "json"
+    res = Net::HTTP.get_response(URI("https://rubygems.org/api/v1/versions/#{name}.json"))
+    return false if res.is_a?(Net::HTTPNotFound)
+    res.value # raise on any other non-2xx
+    JSON.parse(res.body).any? { |v| v["number"] == version }
+  end
+
+  desc "Build every gem into pkg/"
+  task :build do
+    mkdir_p PKG
+    GEMS.each do |name|
+      out = File.join(PKG, "#{name}-#{gem_version(name)}.gem")
+      Dir.chdir(File.join(__dir__, "gems", name)) { sh "gem", "build", "#{name}.gemspec", "-o", out }
+    end
+  end
+
+  # GEMS is in dependency order, so each gem's dependencies go up first.
+  # Versions already on rubygems.org are skipped, so a run that stopped
+  # partway (an expired OTP code, say) can be rerun. gem push asks for an
+  # OTP code per gem; set GEM_HOST_OTP_CODE to give one up front.
+  desc "Test, build and push every gem not yet on rubygems.org, then tag vX.Y.Z"
+  task publish: %i[test build] do
+    abort "gems:publish: commit your changes first" unless `git status --porcelain`.strip.empty?
+    GEMS.each do |name|
+      version = gem_version(name)
+      if published?(name, version)
+        puts "#{name} #{version} is already on rubygems.org, skipping"
+        next
+      end
+      sh "gem", "push", File.join(PKG, "#{name}-#{version}.gem")
+    end
+    tag = "v#{gem_version('clayrb')}"
+    sh "git", "tag", tag unless system("git", "rev-parse", "-q", "--verify", "refs/tags/#{tag}", out: File::NULL)
+    puts "Published. Push the tag with: git push origin #{tag}"
+  end
+end
+
 desc "Run every gem's tests, then the integration suite"
 task test: GEMS.map { |g| "test:#{g}" } + ["test:integration"]
 
