@@ -1,40 +1,6 @@
 # frozen_string_literal: true
 
 module FileBrowser
-  # Styles depend on the renderer's metrics, so they're built once per Metrics.
-  class Styles
-    include Theme
-
-    def self.for(metrics) = (@cache ||= {})[metrics] ||= new(metrics)
-
-    attr_reader :root, :panel, :panel_title, :button, :button_active, :crumb, :row, :header_cell,
-                :text, :muted, :dim, :title, :badge, :mono, :mono_muted, :status, :accent, :error
-
-    def initialize(m)
-      u = m.u
-      @root = Clayrb::Style.new(width: :grow, height: :grow, direction: :column, bg: CRUST)
-      @panel = Clayrb::Style.new(direction: :column, bg: BASE, radius: m.radius,
-                                 padding: u, gap: u / 2, border: { color: SURFACE0, width: 1 })
-      @button = Clayrb::Style.new(padding: [u / 4, u], radius: m.radius, bg: SURFACE0, align_y: :center)
-      @button_active = @button + { bg: SURFACE1 }
-      @crumb = Clayrb::Style.new(padding: [u / 4, u / 2], radius: m.radius, align_y: :center)
-      @row = Clayrb::Style.new(width: :grow, height: m.row_h, direction: :row, align_y: :center,
-                               padding: [0, u], gap: u)
-      @header_cell = Clayrb::Style.new(height: :grow, align_y: :center)
-
-      @text = Clayrb::Style.text(color: TEXT, size: m.text)
-      @muted = Clayrb::Style.text(color: SUBTEXT, size: m.small)
-      @dim = Clayrb::Style.text(color: OVERLAY, size: m.small)
-      @title = Clayrb::Style.text(color: LAVENDER, size: m.title)
-      @badge = Clayrb::Style.text(size: m.small)
-      @mono = Clayrb::Style.text(color: TEXT, size: m.small, font: m.mono_font, wrap: :none)
-      @mono_muted = Clayrb::Style.text(color: SURFACE2, size: m.small, font: m.mono_font, wrap: :none)
-      @status = Clayrb::Style.text(color: SUBTEXT, size: m.small)
-      @accent = Clayrb::Style.text(color: BLUE, size: m.text)
-      @error = Clayrb::Style.text(color: RED, size: m.text)
-    end
-  end
-
   # Ellipsizes strings to a width using the renderer's text measurement.
   # clay has no text-overflow handling; clipping each cell would cut glyphs
   # mid-way, so long names get a trailing (or middle) ellipsis instead.
@@ -91,13 +57,12 @@ module FileBrowser
     def render(c)
       app = @app
       m = app.metrics
-      s = Styles.for(m)
-      c.box(:root, s.root) do
+      c.box(:root, :root) do
         c.render Toolbar, app: app
-        c.box(:body, width: :grow, height: :grow, direction: :row, gap: m.u, padding: [0, m.u]) do
+        c.box(:body, width: :grow, height: :grow, direction: :row, gap: :u, padding: [0, :u]) do
           c.render FileList, app: app
           side_w = [(app.ui.width * m.side_ratio).floor, m.side_min].max
-          c.box(:side, width: c.grow(min: m.side_min, max: side_w), height: :grow, direction: :column, gap: m.u) do
+          c.box(:side, width: c.grow(min: m.side_min, max: side_w), height: :grow, direction: :column, gap: :u) do
             c.render PreviewPane, app: app
             c.render InfoPanel, app: app
           end
@@ -108,56 +73,49 @@ module FileBrowser
   end
 
   class Toolbar < Clayrb::Component
-    include Theme
-
     def initialize(app:) = @app = app
 
     def render(c)
       app = @app
-      m = app.metrics
-      s = Styles.for(m)
       b = app.browser
-      c.box(:toolbar, width: :grow, direction: :row, padding: [m.u / 2, m.u], gap: m.u, align_y: :center) do
-        button(c, :up_button, "Up", s)
-        button(c, :reload_button, "Reload", s)
-        c.box(:crumbs, width: :grow, direction: :row, align_y: :center, bg: MANTLE, radius: m.radius,
-                       padding: [m.u / 4, m.u / 2], clip: :horizontal) do
+      c.box(:toolbar, width: :grow, direction: :row, padding: [:half, :u], gap: :u, align_y: :center) do
+        button(c, :up_button, "Up")
+        button(c, :reload_button, "Reload")
+        c.box(:crumbs, width: :grow, direction: :row, align_y: :center, bg: :mantle, radius: :radius,
+                       padding: [:quarter, :half], clip: :horizontal) do
           crumbs = b.breadcrumbs
           crumbs.each_with_index do |(label, _path), i|
             last = i == crumbs.size - 1
-            c.box([:crumb, i], s.crumb, bg: last ? SURFACE0 : MANTLE, hover: { bg: SURFACE1 }) do
-              c.text label, s.text, color: last ? BLUE : TEXT
+            c.box([:crumb, i], :crumb, bg: last ? :surface0 : :mantle, hover: { bg: :surface1 }) do
+              c.text label, :text, color: last ? :blue : :text
             end
-            c.text "/", s.dim unless i.zero? || last
+            c.text "/", :dim unless i.zero? || last
           end
         end
-        button(c, :hidden_button, b.show_hidden? ? "Hidden: on" : "Hidden: off", s)
+        button(c, :hidden_button, b.show_hidden? ? "Hidden: on" : "Hidden: off")
       end
     end
 
     private
 
-    def button(c, id, label, s)
-      c.box(id, s.button, hover: s.button_active) { c.text label, s.text }
+    def button(c, id, label)
+      c.box(id, :button, hover: :button_active) { c.text label, :text }
     end
   end
 
   class FileList < Clayrb::Component
-    include Theme
-
     HEADERS = [[:name, "Name"], [:size, "Size"], [:mtime, "Modified"]].freeze
-    HOVER_ROW = { bg: HOVER }.freeze
+    HOVER_ROW = { bg: :hover }.freeze
 
     def initialize(app:) = @app = app
 
     def render(c)
       m = @app.metrics
-      s = Styles.for(m)
       # Borders are drawn inside the box, so keep 1 unit of padding for them.
-      c.box(:list_panel, s.panel, width: c.grow(min: m.list_min), height: :grow, padding: 1, gap: 0) do
-        header(c, m, s)
+      c.box(:list_panel, :panel, width: c.grow(min: m.list_min), height: :grow, padding: 1, gap: 0) do
+        header(c, m)
         c.box(:list_area, width: :grow, height: :grow, direction: :row) do
-          rows(c, m, s)
+          rows(c, m)
           scrollbar(c, m)
         end
       end
@@ -165,19 +123,19 @@ module FileBrowser
 
     private
 
-    def header(c, m, s)
+    def header(c, m)
       listing = @app.browser.listing
-      c.box(:list_header, s.row, height: m.row_h, bg: BASE) do
-        c.box(width: m.icon_w)
+      c.box(:list_header, :row, height: :row_h, bg: :base) do
+        c.box(width: :icon_w)
         HEADERS.each do |key, label|
           width = { name: :grow, size: m.size_w, mtime: m.date_w }[key]
           arrow = if listing.sort == key then listing.reverse ? " v" : " ^" else "" end
           hover = @app.ui.pointer_over?([:header, key]) # recolors the text inside, so not hover:
-          c.box([:header, key], s.header_cell, width: width, align_x: key == :size ? :right : :left) do
-            c.text "#{label}#{arrow}", s.muted, color: hover || listing.sort == key ? BLUE : SUBTEXT
+          c.box([:header, key], :header_cell, width: width, align_x: key == :size ? :right : :left) do
+            c.text "#{label}#{arrow}", :muted, color: hover || listing.sort == key ? :blue : :subtext
           end
         end
-        c.box(width: m.scrollbar_w)
+        c.box(width: :scrollbar_w)
       end
     end
 
@@ -185,7 +143,7 @@ module FileBrowser
     # clip's child_offset shifts them by the sub-row remainder. The scroll
     # offset is ours (not a clay scroll container), since clay would need every
     # row declared to size the content - thousands of elements per frame.
-    def rows(c, m, s)
+    def rows(c, m)
       b = @app.browser
       range = b.visible_range
       offset = range.first * m.row_h - b.scroll_y
@@ -193,72 +151,69 @@ module FileBrowser
       c.box(:list_view, width: :grow, height: :grow, direction: :column,
                         clip: { vertical: true, horizontal: true, child_offset: [0, offset] }) do
         if b.listing.error
-          message(c, m, s, "Cannot read directory: #{b.listing.error}", s.error)
+          message(c, m, "Cannot read directory: #{b.listing.error}", :error)
         elsif b.size.zero?
-          message(c, m, s, b.listing.show_hidden? ? "(empty directory)" : "(no visible entries - try Hidden: on)", s.muted)
+          message(c, m, b.listing.show_hidden? ? "(empty directory)" : "(no visible entries - try Hidden: on)", :muted)
         end
-        range.each { |i| row(c, m, s, i) }
+        range.each { |i| row(c, m, i) }
       end
     end
 
-    def row(c, m, s, i)
+    def row(c, m, i)
       entry = @app.browser.entries[i]
       selected = i == @app.browser.selected
-      bg = if selected then SELECTED
-           elsif i.odd? then ZEBRA
-           else BASE
+      bg = if selected then :selected
+           elsif i.odd? then :zebra
+           else :base
            end
       label, color = Theme.icon(entry)
-      name_color = if entry.directory? then BLUE
-                   elsif entry.broken_link? then RED
-                   elsif entry.hidden? then OVERLAY
-                   else TEXT
+      name_color = if entry.directory? then :blue
+                   elsif entry.broken_link? then :red
+                   elsif entry.hidden? then :overlay
+                   else :text
                    end
       name = @app.truncator.fit(entry.display_name, @name_w, :text)
-      c.box([:row, i], s.row, bg: bg, hover: selected ? nil : HOVER_ROW) do
-        c.box(width: m.icon_w, align_x: :center) { c.text label, s.badge, color: color }
-        c.box(width: :grow) { c.text name, s.text, color: name_color, wrap: :none }
-        c.box(width: m.size_w, align_x: :right) { c.text entry.size_label, s.muted, wrap: :none }
-        c.box(width: m.date_w) { c.text entry.mtime_label, s.dim, wrap: :none }
+      c.box([:row, i], :row, bg: bg, hover: selected ? nil : HOVER_ROW) do
+        c.box(width: :icon_w, align_x: :center) { c.text label, :badge, color: color }
+        c.box(width: :grow) { c.text name, :text, color: name_color, wrap: :none }
+        c.box(width: :size_w, align_x: :right) { c.text entry.size_label, :muted, wrap: :none }
+        c.box(width: :date_w) { c.text entry.mtime_label, :dim, wrap: :none }
       end
     end
 
-    def message(c, m, s, text, style)
-      c.box(width: :grow, padding: m.u) { c.text text, style }
+    def message(c, m, text, style)
+      c.box(width: :grow, padding: :u) { c.text text, style }
     end
 
     def scrollbar(c, m)
       thumb = @app.thumb
-      c.box(:scrollbar, width: m.scrollbar_w, height: :grow, direction: :column, bg: MANTLE) do
+      c.box(:scrollbar, width: :scrollbar_w, height: :grow, direction: :column, bg: :mantle) do
         next unless thumb
 
         top, height = thumb
         c.box(width: :grow, height: top) if top.positive?
-        c.box(:thumb, width: :grow, height: height, bg: SURFACE2, radius: m.scrollbar_w / 2, hover: { bg: OVERLAY })
+        c.box(:thumb, width: :grow, height: height, bg: :surface2, radius: m.scrollbar_w / 2, hover: { bg: :overlay })
       end
     end
   end
 
   class PreviewPane < Clayrb::Component
-    include Theme
-
     def initialize(app:) = @app = app
 
     def render(c)
       m = @app.metrics
-      s = Styles.for(m)
       preview = @app.preview
-      c.box(:preview, s.panel, width: :grow, height: :grow) do
-        c.box(width: :grow, direction: :row, gap: m.u) do
-          c.text "Preview", s.title
-          c.text kind_label(preview), s.dim if preview
+      c.box(:preview, :panel, width: :grow, height: :grow) do
+        c.box(width: :grow, direction: :row, gap: :u) do
+          c.text "Preview", :title
+          c.text kind_label(preview), :dim if preview
         end
         case preview&.kind
-        when nil then centered(c, "Nothing selected", s.muted)
-        when :image then image(c, m, s, preview)
-        when :text then text(c, m, s, preview)
-        when :error then centered(c, preview.message, s.error)
-        else centered(c, preview.message, s.muted)
+        when nil then centered(c, "Nothing selected", :muted)
+        when :image then image(c, m, preview)
+        when :text then text(c, m, preview)
+        when :error then centered(c, preview.message, :error)
+        else centered(c, preview.message, :muted)
         end
       end
     end
@@ -280,58 +235,55 @@ module FileBrowser
     # Fit-to-pane keeping aspect ratio: grow in both axes (capped at the
     # image's own size) and let clay's aspect_ratio + Y-axis compression shrink
     # whichever side overflows.
-    def image(c, m, s, preview)
+    def image(c, m, preview)
       img = @app.image_for(preview)
-      return centered(c, "Loading...", s.muted) if img.nil?
-      return centered(c, img[:error], s.error) if img[:error]
+      return centered(c, "Loading...", :muted) if img.nil?
+      return centered(c, img[:error], :error) if img[:error]
 
       w = img[:width].to_f
       h = img[:height].to_f / m.cell_aspect
-      c.box(:image_area, width: :grow, height: :grow, align: :center, bg: MANTLE, radius: m.radius) do
+      c.box(:image_area, width: :grow, height: :grow, align: :center, bg: :mantle, radius: :radius) do
         c.box(:image, width: c.grow(max: w), height: c.grow(max: h), aspect_ratio: w / h, image: img[:image])
       end
     end
 
     # A clay scroll container; App#preview scrolls it back to the top when
     # the previewed file changes.
-    def text(c, m, s, preview)
+    def text(c, m, preview)
       lines = preview.lines
-      c.box(:text_view, width: :grow, height: :grow, direction: :row, gap: m.u,
-                        bg: MANTLE, radius: m.radius, padding: m.u / 2, scroll: true) do
-        c.box(direction: :column, width: m.line_no_w, align_x: :right) do
-          lines.each_index { |i| c.text (i + 1).to_s, s.mono_muted }
+      c.box(:text_view, width: :grow, height: :grow, direction: :row, gap: :u,
+                        bg: :mantle, radius: :radius, padding: :half, scroll: true) do
+        c.box(direction: :column, width: :line_no_w, align_x: :right) do
+          lines.each_index { |i| c.text (i + 1).to_s, :mono_muted }
         end
         c.box(direction: :column) do
           # clay gives "" zero height (and " " too, with raylib measurement), so
           # blank lines use a no-break space to keep both columns aligned.
-          lines.each { |line| c.text line.strip.empty? ? "\u00a0" : line, s.mono }
+          lines.each { |line| c.text line.strip.empty? ? "\u00a0" : line, :mono }
         end
       end
     end
   end
 
   class InfoPanel < Clayrb::Component
-    include Theme
-
     def initialize(app:) = @app = app
 
     def render(c)
       m = @app.metrics
-      s = Styles.for(m)
-      c.box(:info, s.panel, width: :grow) do
-        c.text "Info", s.title
+      c.box(:info, :panel, width: :grow) do
+        c.text "Info", :title
         rows = @app.info_rows
-        c.text "Nothing selected", s.muted if rows.empty?
+        c.text "Nothing selected", :muted if rows.empty?
         # Panel width from the previous frame, minus padding, border, label, gap.
         panel_w = @app.ui.bounds(:info)&.dig(:width) || m.side_min
         value_w = panel_w - (3 * m.u) - m.label_w - 2
         rows.each_with_index do |(label, value), i|
-          c.box([:info_row, i], width: :grow, direction: :row, gap: m.u) do
-            c.box(width: m.label_w) { c.text label, s.dim }
+          c.box([:info_row, i], width: :grow, direction: :row, gap: :u) do
+            c.box(width: :label_w) { c.text label, :dim }
             mode = label == "Path" || label == "Link" ? :middle : :end
             c.box(width: :grow) do
-              c.text @app.truncator.fit(value, value_w, :small, mode: mode), s.muted,
-                     color: label == "Error" ? RED : TEXT, wrap: :none
+              c.text @app.truncator.fit(value, value_w, :small, mode: mode), :muted,
+                     color: label == "Error" ? :red : :text, wrap: :none
             end
           end
         end
@@ -340,25 +292,22 @@ module FileBrowser
   end
 
   class StatusBar < Clayrb::Component
-    include Theme
-
     def initialize(app:) = @app = app
 
     def render(c)
       app = @app
       m = app.metrics
-      s = Styles.for(m)
       b = app.browser
       st = app.stats
-      c.box(:status, width: :grow, direction: :row, padding: [m.u / 2, m.u], gap: m.u * 2, bg: MANTLE) do
+      c.box(:status, width: :grow, direction: :row, padding: [:half, :u], gap: m.u * 2, bg: :mantle) do
         dirs = b.listing.directory_count
-        c.text "#{b.size} items (#{dirs} dirs, #{b.size - dirs} files)", s.status
+        c.text "#{b.size} items (#{dirs} dirs, #{b.size - dirs} files)", :status
         sel = b.selected_entry
         name = sel && app.truncator.fit(sel.display_name, app.ui.width / 4, :small)
-        c.text(sel ? "#{b.selected + 1}/#{b.size}  #{name}" : "no selection", s.status, color: TEXT)
+        c.text(sel ? "#{b.selected + 1}/#{b.size}  #{name}" : "no selection", :status, color: :text)
         c.box(width: :grow)
         c.text format("scan %.1fms  layout %.2fms  render %.2fms  %d cmds  %.0f fps",
-                      b.listing.scan_ms, st.layout_ms, st.render_ms, st.commands, st.fps), s.status, color: GREEN
+                      b.listing.scan_ms, st.layout_ms, st.render_ms, st.commands, st.fps), :status, color: :green
       end
     end
   end

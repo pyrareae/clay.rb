@@ -52,6 +52,7 @@ module FileBrowser
       @media = media
       @clock = clock
       @stats = Stats.new
+      ui.theme = Theme.for(metrics) # palette, named styles and this renderer's sizes
       @browser = Browser.new(path, row_height: metrics.row_h, view_height: ui.height)
       @preview = nil
       @last_click = nil
