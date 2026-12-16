@@ -97,6 +97,16 @@ bundle exec ruby examples/reactive_file_browser.rb # the file browser on clayrb-
 bundle exec rake web:build web:serve               # in the browser via ruby.wasm (slow first build; see web/README.md)
 ```
 
+### Platform support
+
+clayrb is developed and tested on Linux. **macOS and Windows are untested:
+we're looking for testers.** If you try it on either, please open an issue
+saying what worked and what didn't, even if everything did.
+
+On Windows, the terminal host for clayrb-reactive (`--terminal` in the
+examples) is known not to work yet: it relies on `SIGWINCH` and `IO.select`
+on the console. The raylib window and plain ANSI output should work.
+
 ### HiDPI and Wayland
 
 `Clayrb::Raylib.run` turns on HiDPI by default: layouts are built in logical
