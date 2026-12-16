@@ -144,20 +144,39 @@ namespace :gems do
     end
   end
 
+  def ask_otp(prompt)
+    abort "gems:publish: no terminal to ask for an OTP code; set GEM_HOST_OTP_CODE" unless $stdin.tty?
+    print prompt
+    code = $stdin.gets.to_s.strip
+    abort "gems:publish: no OTP code given" if code.empty?
+    ENV["GEM_HOST_OTP_CODE"] = code
+  end
+
+  task :clean_tree do
+    abort "gems:publish: commit your changes first" unless `git status --porcelain`.strip.empty?
+  end
+
   # GEMS is in dependency order, so each gem's dependencies go up first.
   # Versions already on rubygems.org are skipped, so a run that stopped
-  # partway (an expired OTP code, say) can be rerun. gem push asks for an
-  # OTP code per gem; set GEM_HOST_OTP_CODE to give one up front.
+  # partway can be rerun. The OTP code is asked for once (or taken from
+  # GEM_HOST_OTP_CODE) and reused for every push; if a push fails, most
+  # likely because the code expired, it asks for a fresh one and retries.
   desc "Test, build and push every gem not yet on rubygems.org, then tag vX.Y.Z"
-  task publish: %i[test build] do
-    abort "gems:publish: commit your changes first" unless `git status --porcelain`.strip.empty?
+  task publish: %i[clean_tree test build] do
     GEMS.each do |name|
       version = gem_version(name)
       if published?(name, version)
         puts "#{name} #{version} is already on rubygems.org, skipping"
         next
       end
-      sh "gem", "push", File.join(PKG, "#{name}-#{version}.gem")
+      ask_otp("OTP code for rubygems.org: ") unless ENV["GEM_HOST_OTP_CODE"]
+      gem = File.join(PKG, "#{name}-#{version}.gem")
+      attempts = 0
+      until system("gem", "push", gem)
+        attempts += 1
+        abort "gems:publish: pushing #{name} failed #{attempts} times, giving up" if attempts >= 3
+        ask_otp("Pushing #{name} failed (expired code?). New OTP code: ")
+      end
     end
     tag = "v#{gem_version('clayrb')}"
     sh "git", "tag", tag unless system("git", "rev-parse", "-q", "--verify", "refs/tags/#{tag}", out: File::NULL)
